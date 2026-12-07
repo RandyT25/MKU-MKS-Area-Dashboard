@@ -587,6 +587,21 @@ def parse_targets(path, date_str):
             {"area":"NP-3","sales":"Gek Mas","target":rint(np3_t),"achievement":rint(np3_final),"pct":np3_pct}],
         "area_targets":area_targets,"balian":balian_rows}
 
+def stock_categories():
+    """Product code -> category, from the global sales export. Best-effort:
+    a missing or odd file must never block the daily update."""
+    try:
+        f = max(UPLOADS_DIR.glob("data*penjualan*global*.xlsx"), key=lambda p: p.stat().st_mtime)
+        df = pd.read_excel(f, usecols=["Kode_Brg","Kategori Barang"]).dropna()
+        cats = {}
+        for code, cat in df.itertuples(index=False):
+            cat = " ".join(str(cat).split()).title().replace("Sea Food","Seafood")
+            if cat != "0": cats[str(code).strip()] = cat
+        return cats
+    except Exception as e:
+        print(f"  WARNING: stock categories skipped ({e})")
+        return {}
+
 # ── File grouping ─────────────────────────────────────────────────
 
 def group_files_by_date():
@@ -892,6 +907,9 @@ def main():
     lm = raw["months"][latest[:7]]
     latest_tgt = lm["targets_by_date"].get(latest, {})
     latest_stk = lm["stock_by_date"].get(latest, {})
+    cats = stock_categories()
+    for item in latest_stk.get("MKU_full", []) + latest_stk.get("MKS_full", []):
+        if item["code"] in cats: item["cat"] = cats[item["code"]]
     sales_raw = {"latest":latest,"month":lm["label"],
         "targets_by_date":{latest: latest_tgt},
         "stock_by_date":{latest:{"MKU_full":latest_stk.get("MKU_full",[]),
