@@ -232,3 +232,6 @@ details.card>summary::after{content:"▾";color:var(--txt3);margin-left:10px}
 details.card[open]>summary{margin-bottom:12px}details.card[open]>summary::after{content:"▴"}
 .kpi-card.sel{background:#f3f4f9}.kpi-card.sel::before{height:5px}
 #tbl-stk thead th{position:sticky;top:0;background:var(--white);z-index:1}
+.seg{display:inline-flex;background:var(--bg);border-radius:8px;padding:3px;margin:0 0 10px}
+.seg a{font-size:.72rem;font-weight:600;padding:5px 12px;border-radius:6px;color:var(--txt2);cursor:pointer}
+.seg a.on{background:var(--white);color:var(--txt);box-shadow:0 1px 2px rgba(0,0,0,.08)}

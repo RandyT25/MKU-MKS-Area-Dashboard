@@ -328,6 +328,7 @@ function renderKPIs(){
   const dailyMks=_dailyS.mks_rev||0;
   const dailyCnt=_dailyS.cnt||0;
   const _dailyPrev=prevD?getSummary(prevD):{};
+  const _wd=new Date(_dailyDate+'T00:00:00');_wd.setDate(_wd.getDate()-7);const _wdIso=_wd.toISOString().slice(0,10),_lastWk=(((RAW.months[_wdIso.slice(0,7)]||{}).so_summary||{})[_wdIso]||{}).rev||0,_wdName=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][_wd.getDay()];
   const dailyLbl=activeDate==='ALL'?'Latest day · '+fmtD(RAW.latest):fmtD(activeDate);
   // MKU/MKS rev from SO (company-aware)
   let mkuRev=0,mksRev=0;
@@ -358,7 +359,7 @@ function renderKPIs(){
   document.getElementById('kpi-strip').innerHTML=`
 <div class="kpi-strip n4" style="margin-bottom:10px">
 <div class="kpi-card c-mks"><div class="kpi-label">Month achievement</div><div class="kpi-value mks">${fmtRp(totalRev)}</div>${prevD&&prevPencRev>0?growthArr(totalRev,prevPencRev):''}<div class="kpi-sub">Cumulative · ${dateLabel}</div></div>
-<div class="kpi-card c-grn"><div class="kpi-label">Today's sales · ${dailyLbl}</div><div class="kpi-value grn">${fmtRp(dailyRev)}</div>${prevD?growthArr(dailyRev,_dailyPrev.rev||0):''}<div class="kpi-sub">MKU ${fmtRp(dailyMku)} · MKS ${fmtRp(dailyMks)} · ${dailyCnt} orders</div></div>
+<div class="kpi-card c-grn"><div class="kpi-label">Today's sales · ${dailyLbl}</div><div class="kpi-value grn">${fmtRp(dailyRev)}</div>${_lastWk?growthArr(dailyRev,_lastWk)+'<span style="font-size:.6rem;color:var(--txt3)"> vs last '+_wdName+'</span>':''}<div class="kpi-sub">MKU ${fmtRp(dailyMku)} · MKS ${fmtRp(dailyMks)} · ${dailyCnt} orders</div></div>
 <div class="kpi-card c-bad" style="cursor:pointer" onclick="mobileTab('lost')"><div class="kpi-label">Lost sales</div><div class="kpi-value bad">${fmtRp(lostRev)}</div><div class="kpi-sub">${_topWhy?pct(_topWhy[1],lostRev)+'% '+LOST_WHY[_topWhy[0]].short+' · ':''}see why →</div></div>
 <div class="kpi-card ${delColor}"><div class="kpi-label">Fulfilment success</div><div class="kpi-value ${delTxtCol}">${delPct}%</div><div class="kpi-sub">${delStats.ful} of ${delStats.tot} lines</div></div>
 </div>
@@ -660,14 +661,15 @@ function renderDel(){
 }
 
 function renderReps(){
-  ensureCust(renderReps);
+  ensureCust(renderReps);ensureOrd(renderReps);
   const agg=getAggSummary(), dates=activeDate==='ALL'?RAW.dates:[activeDate], nd=dates.length||1;
   document.getElementById('reps-lbl').textContent=(company==='ALL'?'All':company)+(activeDate==='ALL'?' · '+nd+' days':' · '+fmtD(activeDate));
   const HIDE=new Set(['Management Bali','Sales Retail','NP5','Unknown']);
   const reps=Object.entries(agg.rep_rev).filter(([n])=>!HIDE.has(n)).sort((a,b)=>b[1]-a[1]);
   const total=reps.reduce((s,[,v])=>s+v,0), max=reps[0]?.[1]||1;
   const divMap={};RAW.so.forEach(r=>{divMap[r.sales]=r.division;});
-  const tg=repTargets(), pace=monthPace(), lp=lapsedInfo();
+  const tg=repTargets(), pace=monthPace(), lp=lapsedInfo(), crd={}, fl=coFlag();
+  if(_ORD)dates.forEach(d=>{const cc=(_ORD.days[d]||{}).c||{};for(const k in cc){if(fl&&cc[k][3]!==fl)continue;const r=crd[normRep(cc[k][2])]||(crd[normRep(cc[k][2])]=[0,0]);r[0]+=cc[k][0];r[1]+=cc[k][1];}});
   // per-rep customers / orders in the selected period
   const stat={};
   dates.forEach(d=>Object.entries(getSummary(d).cust||{}).forEach(([c,v])=>{const s=stat[v.sales]||(stat[v.sales]={o:0,c:{}});s.o+=v.so;s.c[c]=(s.c[c]||0)+v.rev;}));
@@ -676,7 +678,7 @@ function renderReps(){
   const behind=reps.filter(([n])=>{const t=tg[normRep(n)];return t&&t.tg>0&&t.ac/t.tg<pace-.15;}).length;
   const _gap=reps.map(([n])=>({n,t:tg[normRep(n)]})).filter(x=>x.t&&x.t.tg>0).map(x=>({n:x.n,p:x.t.ac/x.t.tg})).sort((a,b)=>a.p-b.p);
   document.getElementById('reps-insight').innerHTML=`<p class="lead">${behind?`<span class="bad">${behind} of ${reps.length} reps</span> are more than 15 points behind the month's pace (${Math.round(pace*100)}%). Furthest behind: ${_gap.slice(0,3).map(x=>`<b>${esc(x.n)}</b> ${Math.round(x.p*100)}%`).join(', ')}.`:`<span class="ok">All reps are on pace</span> (${Math.round(pace*100)}% of the month).`} ${lp?`<b>${lp.list.length}</b> customers bought in ${lp.prev} but not ${lp.inProgress?'yet ':''}in ${lp.cur} (${fmtRp(lp.total)}).`:''}</p>`;
-  document.getElementById('tbl-reps').innerHTML=`<thead><tr><th>#</th><th>Rep</th><th>Co</th><th class="num">Sales</th><th style="width:90px"></th><th class="num">Share</th><th class="num">${prev?'vs yesterday':'Per day'}</th><th class="num">Target</th><th class="num">Customers</th><th class="num">Not ordered ${lp?'in '+lp.cur:''}</th><th>Biggest customer</th></tr></thead><tbody>${reps.map(([n,rev],i)=>{
+  document.getElementById('tbl-reps').innerHTML=`<thead><tr><th>#</th><th>Rep</th><th>Co</th><th class="num">Sales</th><th style="width:90px"></th><th class="num" title="Share of sales on credit terms">On credit</th><th class="num">${prev?'vs yesterday':'Per day'}</th><th class="num">Target</th><th class="num">Customers</th><th class="num">Not ordered ${lp?'in '+lp.cur:''}</th><th>Biggest customer</th></tr></thead><tbody>${reps.map(([n,rev],i)=>{
     const div=divMap[n]||'',s=stat[n]||{o:0,c:{}},cl=Object.entries(s.c).sort((a,b)=>b[1]-a[1]),big=cl[0];
     const t=tg[normRep(n)],tp=t&&t.tg>0?t.ac/t.tg:null,l=lp&&lp.byRep[normRep(n)];
     const tcol=tp==null?'var(--txt3)':tp>=pace?'var(--grn)':tp>=pace-.15?'var(--org)':'var(--bad)';
@@ -686,7 +688,7 @@ function renderReps(){
       <td>${div?`<span class="badge ${div==='MKU Bali'?'b-mku':'b-mks'}">${div==='MKU Bali'?'MKU':'MKS'}</span>`:'—'}</td>
       <td class="num" style="font-weight:700">${fmtRp(rev)}</td>
       <td><div class="pb"><div class="pb-fill" style="width:${Math.round(rev/max*100)}%;background:#14b8a6"></div></div></td>
-      <td class="num">${total?pct(rev,total):0}%</td><td class="num">${mid}</td>
+      <td class="num">${crd[normRep(n)]&&crd[normRep(n)][0]>0?pct(crd[normRep(n)][1],crd[normRep(n)][0])+'%':'…'}</td><td class="num">${mid}</td>
       <td class="num" style="font-weight:700;color:${tcol}" title="${tp==null?'No target':fmtRp(t.ac)+' of '+fmtRp(t.tg)+' · month pace '+Math.round(pace*100)+'%'}">${tp==null?'—':Math.round(tp*100)+'%'}</td>
       <td class="num">${cl.length||'—'}</td>
       <td class="num">${l?`<span style="color:var(--org);font-weight:700">${l.n}</span> <span style="color:var(--txt3);font-size:.62rem">${fmtRp(l.rp)}</span>`:lp?'—':'…'}</td>
@@ -999,8 +1001,59 @@ function renderMoM(){
   momEl.innerHTML=`<div class="card" style="margin-bottom:14px"><div class="card-hdr"><div class="card-title"><div class="ci mks">📈</div>Month-on-Month Run Rate</div><span class="card-sub">${prevMo.label||prevKey} → ${curMo.label||curKey}</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">${prevMo.label||prevKey}</div><div style="font-size:1rem;font-weight:800">${fmtRp(prevRev)}</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(prevRate)}/day · ${prevDates.length} days</div></div><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">${curMo.label||curKey} (${curDN} days)</div><div style="font-size:1rem;font-weight:800">${fmtRp(curRev)}</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(curRate)}/day</div></div><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">Run Rate Change</div><div style="font-size:1.4rem;font-weight:800;color:${col}">${rateChg>=0?'▲':'▼'} ${Math.abs(rateChg)}%</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(curRate)}/day vs ${fmtRp(prevRate)}/day</div></div><div style="text-align:center;padding:12px;background:var(--mks-l);border-radius:10px;border:1px solid #99f6e4"><div style="font-size:.6rem;font-weight:700;color:var(--mks);text-transform:uppercase;margin-bottom:6px">Projected Month-End</div><div style="font-size:1.1rem;font-weight:800;color:${projCol}">${fmtRp(projRev)}</div><div style="font-size:.7rem;font-weight:800;color:${projCol};margin-top:2px">${projPct}% of target</div><div style="font-size:.6rem;color:var(--txt3);margin-top:3px">${reqPace>0?'Need '+fmtRp(reqPace)+'/day · ':''} ${daysLeft} days left</div></div></div></div>`;
 }
 
+// ── Daily order store (orders.js): order rhythm, credit, price changes ──
+let _ORD=null,_ordLoading=false;
+function loadOrders(cb){
+  if(_ORD){cb();return;}
+  const s=document.createElement('script');s.src='orders.js';
+  s.onload=function(){_ORD=(typeof ORDERS!=='undefined')?ORDERS:null;cb();};
+  s.onerror=function(){console.warn('orders.js not loaded');cb();};
+  document.body.appendChild(s);
+}
+function ensureOrd(redraw){if(!_ORD&&!_ordLoading){_ordLoading=true;loadOrders(redraw);}}
+const coFlag=()=>company==='MKU'?'U':company==='MKS'?'S':null;
+const median=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[Math.floor(s.length/2)]:0;};
+// customers that normally order every N working days but have gone quiet for much longer
+function habitInfo(){
+  if(!_ORD)return null;
+  const days=Object.keys(_ORD.days).sort(),last=days.length-1,fl=coFlag(),hist={};
+  days.forEach((d,i)=>{const c=_ORD.days[d].c;for(const k in c){if(c[k][0]<=0||(fl&&c[k][3]!==fl))continue;const h=hist[k]||(hist[k]={rep:c[k][2],d:[],r:[]});h.d.push(i);h.r.push(c[k][0]);h.rep=c[k][2];}});
+  const out=[];
+  for(const [name,h] of Object.entries(hist)){
+    if(h.d.length<5)continue;
+    const med=Math.max(1,median(h.d.slice(1).map((x,i)=>x-h.d[i]))),since=last-h.d[h.d.length-1];
+    if(since>Math.max(2*med,med+4)&&since<=60){
+      let s60=0;h.d.forEach((x,i)=>{if(x>last-60)s60+=h.r[i];});
+      out.push({name,rep:h.rep,every:med,since,month:s60/60*22,n:h.d.length});
+    }
+  }
+  return out.sort((a,b)=>b.month-a.month);
+}
+// share of sales on credit terms (Credit vs Cash on the sales order). This is the sale, not the unpaid balance.
+function creditInfo(){
+  if(!_ORD)return null;
+  const fl=coFlag(),ck=RAW.latest.slice(0,7),pk=Object.keys(RAW.months).sort().filter(k=>k<ck).pop(),agg=(mk)=>{let t=0,c=0;const cust={};
+    Object.keys(_ORD.days).filter(d=>d.startsWith(mk)).forEach(d=>{const cc=_ORD.days[d].c;for(const k in cc){if(fl&&cc[k][3]!==fl)continue;t+=cc[k][0];c+=cc[k][1];const x=cust[k]||(cust[k]=[0,0,cc[k][2]]);x[0]+=cc[k][0];x[1]+=cc[k][1];}});return{t,c,cust};};
+  const cur=agg(ck),prev=pk?agg(pk):null;
+  return{cur,prev,ck,pk,top:Object.entries(cur.cust).filter(([,v])=>v[1]>0).sort((a,b)=>b[1][1]-a[1][1]).slice(0,10)};
+}
+// average selling price: last 5 selling days vs the 15 before (per product)
+function priceInfo(){
+  if(!_ORD)return null;
+  const ser={};
+  Object.keys(_ORD.days).sort().forEach(d=>{const p=_ORD.days[d].p;for(const k in p){if(p[k][1]>0)(ser[k]||(ser[k]={n:p[k][0],s:[]})).s.push([p[k][2]/p[k][1],p[k][2]]);}});
+  const out=[];
+  for(const [code,x] of Object.entries(ser)){
+    if(x.s.length<8)continue;
+    const nw=x.s.slice(-5),bf=x.s.slice(-20,-5),a=median(bf.map(v=>v[0])),b=median(nw.map(v=>v[0]));
+    if(a>0&&Math.abs(b/a-1)>=.03)out.push({name:x.n,before:a,now:b,ch:b/a-1,rev:nw.reduce((s,v)=>s+v[1],0)});
+  }
+  const seen=new Set();
+  return out.sort((a,b)=>Math.abs(b.ch)*b.rev-Math.abs(a.ch)*a.rev).filter(x=>!seen.has(x.name)&&seen.add(x.name)).slice(0,10);
+}
+
 // ── Business tab ──────────────────────────────────────────────────────────────
-const BZ={area:false,lap:false,top:false};
+const BZ={area:false,lap:false,top:false,view:'habit'};
 const titleCase=s=>String(s||'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
 function bizCard(title,sub,body,extra){return`<div class="card" style="height:100%"><div class="card-hdr"><div class="card-title">${title}</div><span class="card-sub">${sub||''}</span></div>${body}${extra||''}</div>`;}
 function renderBusiness(){
@@ -1023,10 +1076,25 @@ function renderBusiness(){
         ${kpi('Top 20% of customers',p20+'%','of this year\'s revenue · '+n20+' customers','c-pur')}
         ${kpi('Best area',esc(areas[0]?areas[0].name.replace(/\s+/g,' '):'—'),areas[0]?fmtRp(areas[0].total)+' this year':'','c-grn')}</div>`;
 
-    // customers to call
+    // customers to call: by order habit (default) or by calendar month
     const elL=document.getElementById('biz-lapsed');
-    if(elL)elL.innerHTML=lp?bizCard('Customers to follow up','Bought in '+lp.prev+', not '+(lp.inProgress?'yet ':'')+'in '+lp.cur,
-      `<table class="tbl"><thead><tr><th>Customer</th><th class="num">${lp.prev} sales</th></tr></thead><tbody>${lp.list.slice(0,BZ.lap?40:10).map(x=>`<tr><td><div style="font-weight:600">${esc(x.name)}</div><div style="font-size:.68rem;color:var(--txt3)">${esc(x.rep)} · ${esc(x.area)}</div></td><td class="num" style="font-weight:700">${fmtRp(x.prev)}</td></tr>`).join('')}</tbody></table>`,more('lap',10,lp.list.length)):'';
+    if(elL){
+      const hb=habitInfo(), vw=BZ.view==='habit'&&hb?'habit':'month';
+      const tabs=`<div class="seg"><a class="${vw==='habit'?'on':''}" onclick="BZ.view='habit';renderBusiness()">By order habit</a><a class="${vw==='month'?'on':''}" onclick="BZ.view='month';renderBusiness()">By month</a></div>`;
+      if(vw==='habit'){
+        const L=hb.slice(0,BZ.lap?40:10);
+        elL.innerHTML=bizCard('Customers to follow up','quiet much longer than their usual rhythm',tabs+`<table class="tbl"><thead><tr><th>Customer</th><th class="num">Usually every</th><th class="num">Quiet for</th><th class="num">Per month</th></tr></thead><tbody>${L.map(x=>`<tr><td><div style="font-weight:600">${esc(x.name)}</div><div style="font-size:.68rem;color:var(--txt3)">${esc(x.rep)}</div></td><td class="num">${x.every} d</td><td class="num" style="font-weight:700;color:var(--bad)">${x.since} d</td><td class="num" style="font-weight:700">${fmtRp(x.month)}</td></tr>`).join('')||'<tr><td colspan="4" style="padding:16px;color:var(--txt3)">Nobody is overdue</td></tr>'}</tbody></table><div style="font-size:.68rem;color:var(--txt3);padding-top:8px">Days are working days. ${hb.length} customers are overdue; "per month" is their sales over the last 60 working days.</div>`,more('lap',10,hb.length));
+      } else elL.innerHTML=lp?bizCard('Customers to follow up','Bought in '+lp.prev+', not '+(lp.inProgress?'yet ':'')+'in '+lp.cur,
+        tabs+`<table class="tbl"><thead><tr><th>Customer</th><th class="num">${lp.prev} sales</th></tr></thead><tbody>${lp.list.slice(0,BZ.lap?40:10).map(x=>`<tr><td><div style="font-weight:600">${esc(x.name)}</div><div style="font-size:.68rem;color:var(--txt3)">${esc(x.rep)} · ${esc(x.area)}</div></td><td class="num" style="font-weight:700">${fmtRp(x.prev)}</td></tr>`).join('')}</tbody></table>`,more('lap',10,lp.list.length)):'';
+    }
+
+    // credit + price cards (need orders.js)
+    const cr=creditInfo(), pr=priceInfo(), elC=document.getElementById('biz-credit'), elPr=document.getElementById('biz-price');
+    if(elC)elC.innerHTML=cr?bizCard('Sold on credit',cr.ck+' · credit terms, not unpaid balance',
+      `<p style="font-size:.82rem;margin:0 0 10px"><b>${pct(cr.cur.c,cr.cur.t)}%</b> of ${MONTH_EN[+cr.ck.slice(5,7)-1]} sales (${fmtRp(cr.cur.c)}) are on credit${cr.prev?` — ${pct(cr.prev.c,cr.prev.t)}% in ${MONTH_EN[+cr.pk.slice(5,7)-1]}`:''}.</p><table class="tbl"><thead><tr><th>Customer</th><th class="num">On credit</th><th class="num">Of their sales</th></tr></thead><tbody>${cr.top.map(([n,v])=>`<tr><td><div style="font-weight:600">${esc(n)}</div><div style="font-size:.68rem;color:var(--txt3)">${esc(v[2])}</div></td><td class="num" style="font-weight:700">${fmtRp(v[1])}</td><td class="num">${pct(v[1],v[0])}%</td></tr>`).join('')}</tbody></table>`):bizCard('Sold on credit','','<div style="padding:14px 0;color:var(--txt3)">Loading…</div>');
+    if(elPr)elPr.innerHTML=pr?bizCard('Price changes','average selling price · last 5 selling days vs the 15 before',
+      `<table class="tbl"><thead><tr><th>Product</th><th class="num">Before</th><th class="num">Now</th><th class="num">Change</th></tr></thead><tbody>${pr.map(x=>`<tr><td style="font-weight:600">${esc(x.name)}</td><td class="num">${fmtRp(x.before)}</td><td class="num">${fmtRp(x.now)}</td><td class="num" style="font-weight:700;color:${x.ch>0?'var(--grn)':'var(--bad)'}">${x.ch>0?'▲':'▼'} ${Math.abs(Math.round(x.ch*100))}%</td></tr>`).join('')||'<tr><td colspan="4" style="padding:16px;color:var(--txt3)">No price moved 3% or more</td></tr>'}</tbody></table><div style="font-size:.68rem;color:var(--txt3);padding-top:8px">A different customer mix can move an average price, so treat large swings as a prompt to check.</div>`):bizCard('Price changes','','<div style="padding:14px 0;color:var(--txt3)">Loading…</div>');
+    if(!_ORD)ensureOrd(renderBusiness);
 
     // where revenue comes from
     const segs=Object.entries(_CUST.segments||{}).sort((a,b)=>b[1].total-a[1].total), st=segs.reduce((s,[,v])=>s+v.total,0), sm=segs[0]?segs[0][1].total:1;

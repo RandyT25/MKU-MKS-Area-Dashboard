@@ -20,6 +20,7 @@ ARCHIVE_DIR   = UPLOADS_DIR / "archive"
 DATA_JS       = REPO_ROOT / "docs" / "data.js"
 DATA_SALES_JS = REPO_ROOT / "docs" / "data_sales.js"
 CUSTOMERS_JS  = REPO_ROOT / "docs" / "customers.js"
+ORDERS_JS     = REPO_ROOT / "docs" / "orders.js"
 
 # Add dates here that are off days (no delivery, no data expected)
 OFF_DAYS = [
@@ -814,6 +815,64 @@ def backfill_lost():
     DATA_JS.write_text("const RAW = " + json.dumps(raw, ensure_ascii=False, separators=(",", ":")) + ";", encoding="utf-8")
     print(f"backfilled {n} days")
 
+# ── Daily customer / product order store (docs/orders.js) ─────────
+# One compact record per day: customers -> [revenue, credit revenue, rep, U|S], products -> [name, qty, revenue].
+# Feeds: customer order rhythm (slipping customers), credit exposure, price changes. Loaded lazily by the dashboard.
+
+def is_credit(jt):
+    j = str(jt or "").strip().upper()
+    return bool(j) and not j.startswith(("CASH", "TUNAI", "COD", "CBD", "NAN"))
+
+def orders_day(rows):
+    c, p = {}, {}
+    for r in rows:
+        rev = r.get("revenue", 0) or 0
+        e = c.setdefault(r["customer"], [0, 0, r["sales"], "U" if r["division"] == "MKU Bali" else "S"])
+        e[0] += rev
+        if is_credit(r.get("jt")): e[1] += rev
+        fj = r.get("fj_pcs", 0) or 0
+        if fj > 0 and rev > 0:
+            q = p.setdefault(r.get("product_code") or r["product"], [r["product_name"], 0, 0])
+            q[1] += fj; q[2] += rev
+    for e in c.values(): e[0] = round(e[0]); e[1] = round(e[1])
+    for q in p.values(): q[1] = round(q[1], 2); q[2] = round(q[2])
+    return {"c": c, "p": p}
+
+def load_orders():
+    if not ORDERS_JS.exists(): return {"days": {}}
+    t = ORDERS_JS.read_text(encoding="utf-8").strip()
+    return json.loads(t[len("const ORDERS ="):].strip().rstrip(";"))
+
+def save_orders(o):
+    o["days"] = dict(sorted(o["days"].items()))
+    ORDERS_JS.write_text("const ORDERS = " + json.dumps(o, ensure_ascii=False, separators=(",", ":")) + ";", encoding="utf-8")
+
+def update_orders(date_str, so_rows):
+    o = load_orders(); o["days"][date_str] = orders_day(so_rows); save_orders(o)
+
+def backfill_orders():
+    """One-off: rebuild every past day from the daily 'Report SO' files kept in git history."""
+    import subprocess, tempfile
+    log = subprocess.run(["git", "log", "--diff-filter=AM", "--name-only", "--format=@%H", "--", "uploads"],
+                         cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+    newest, commit = {}, None                        # git log is newest first: keep the first (= latest) version per file
+    for ln in log:
+        if ln.startswith("@"): commit = ln[1:]
+        elif "report so" in ln.lower() and ln not in newest: newest[ln] = commit
+    o = load_orders(); ok = bad = 0; jts = {}
+    for path, c in sorted(newest.items()):
+        d = extract_date_from_name(Path(path).name)
+        if not d: bad += 1; continue
+        blob = subprocess.run(["git", "show", f"{c}:{path}"], cwd=REPO_ROOT, capture_output=True).stdout
+        with tempfile.NamedTemporaryFile(suffix=".xlsx") as f:
+            f.write(blob); f.flush()
+            try: rows = parse_so(Path(f.name), d)
+            except Exception as e: print(f"  skip {path}: {e}"); bad += 1; continue
+        for r in rows: jts[r["jt"]] = jts.get(r["jt"], 0) + 1
+        o["days"][d] = orders_day(rows); ok += 1
+    save_orders(o)
+    print(f"orders.js: {ok} days, {bad} skipped, {ORDERS_JS.stat().st_size/1e6:.1f} MB; payment terms seen: {jts}")
+
 def main():
     print("="*60)
     print("MKU & MKS Dashboard Pipeline (Multi-Day)")
@@ -917,6 +976,7 @@ def main():
 
         # Store so_summary for every date (compressed)
         m["so_summary"][date_str] = compress_so(so_rows)
+        update_orders(date_str, so_rows)
 
         # Always overwrite targets so re-uploads of pencapaian take effect
         m["targets_by_date"][date_str] = targets_entry
@@ -1019,4 +1079,4 @@ def main():
     print(f"\nPipeline complete. Latest: {raw['latest']} ✓")
 
 if __name__ == "__main__":
-    slim_stock() if "--slim-stock" in sys.argv else backfill_lost() if "--backfill-lost" in sys.argv else main()
+    backfill_orders() if "--backfill-orders" in sys.argv else slim_stock() if "--slim-stock" in sys.argv else backfill_lost() if "--backfill-lost" in sys.argv else main()
