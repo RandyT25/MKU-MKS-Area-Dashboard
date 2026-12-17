@@ -20,7 +20,7 @@ const fmtQ=n=>{const r=Math.round(n*100)/100;return r%1===0?r.toFixed(0):r.toFix
 const pct=(a,t)=>t>0?Math.round(a/t*100):0;
 const fmtD=d=>{const[,m,dy]=d.split('-');return parseInt(dy)+' '+['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(m)];};
 const isLatest=d=>d===RAW.latest;
-const growthArr=(cur,prev)=>{if(!prev||prev===0)return'';const g=((cur-prev)/prev*100).toFixed(1);return parseFloat(g)>=0?'<span style="font-size:.6rem;font-weight:700;color:var(--grn)">&#8593; '+g+'%</span>':'<span style="font-size:.6rem;font-weight:700;color:var(--mku)">&#8595; '+Math.abs(g)+'%</span>';};
+const growthArr=(cur,prev)=>{if(!prev||prev===0)return'';const g=((cur-prev)/prev*100).toFixed(1);return parseFloat(g)>=0?'<span style="font-size:.6rem;font-weight:700;color:var(--grn)">&#8593; '+g+'%</span>':'<span style="font-size:.6rem;font-weight:700;color:var(--bad)">&#8595; '+Math.abs(g)+'%</span>';};
 const isFull=d=>d==='ALL'?true:isLatest(d);
 const COPTS={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8a93b0',font:{family:'Plus Jakarta Sans',size:11},boxWidth:10,padding:14}}},scales:{x:{ticks:{color:'#8a93b0',font:{family:'Plus Jakarta Sans',size:10}},grid:{color:'#f0f2f7'},border:{display:false}},y:{ticks:{color:'#8a93b0',font:{family:'Plus Jakarta Sans',size:10}},grid:{color:'#f0f2f7'},border:{display:false}}}};
 
@@ -340,8 +340,8 @@ function renderKPIs(){
   }
 
   const delPct = delStats.tot>0?Math.round((delStats.ful/delStats.tot)*100):0;
-  const delColor = delPct<95 ? 'c-mku' : 'c-grn';
-  const delTxtCol = delPct<95 ? 'mku' : 'grn';
+  const delColor = delPct<95 ? 'c-bad' : 'c-grn';
+  const delTxtCol = delPct<95 ? 'bad' : 'grn';
   const delIcon = delPct<95 ? '⚠️' : '🚚';
 
   // "Needs attention" line: the selected day only (latest when viewing the whole month)
@@ -358,7 +358,7 @@ function renderKPIs(){
 <div class="kpi-strip n4" style="margin-bottom:10px">
 <div class="kpi-card c-mks"><div class="kpi-label">Month achievement</div><div class="kpi-value mks">${fmtRp(totalRev)}</div>${prevD&&prevPencRev>0?growthArr(totalRev,prevPencRev):''}<div class="kpi-sub">Cumulative · ${dateLabel}</div></div>
 <div class="kpi-card c-grn"><div class="kpi-label">Today's sales · ${dailyLbl}</div><div class="kpi-value grn">${fmtRp(dailyRev)}</div>${prevD?growthArr(dailyRev,_dailyPrev.rev||0):''}<div class="kpi-sub">MKU ${fmtRp(dailyMku)} · MKS ${fmtRp(dailyMks)} · ${dailyCnt} orders</div></div>
-<div class="kpi-card c-mku" style="cursor:pointer" onclick="mobileTab('lost')"><div class="kpi-label">Lost sales</div><div class="kpi-value mku">${fmtRp(lostRev)}</div><div class="kpi-sub">${_topWhy?pct(_topWhy[1],lostRev)+'% '+LOST_WHY[_topWhy[0]].short+' · ':''}see why →</div></div>
+<div class="kpi-card c-bad" style="cursor:pointer" onclick="mobileTab('lost')"><div class="kpi-label">Lost sales</div><div class="kpi-value bad">${fmtRp(lostRev)}</div><div class="kpi-sub">${_topWhy?pct(_topWhy[1],lostRev)+'% '+LOST_WHY[_topWhy[0]].short+' · ':''}see why →</div></div>
 <div class="kpi-card ${delColor}"><div class="kpi-label">Fulfilment success</div><div class="kpi-value ${delTxtCol}">${delPct}%</div><div class="kpi-sub">${delStats.ful} of ${delStats.tot} lines</div></div>
 </div>
 <div class="attn ${_attn.length?'':'ok'}"><span class="attn-t">${_attn.length?'Needs attention':'All clear'} · ${fmtD(_day)}</span>${_attn.join('')||'<span>No short deliveries and no selling item out of stock.</span>'}</div>`
@@ -436,7 +436,7 @@ function renderTarget(){
     <tbody>${areas.map(a=>{const p=a.pct,cls=badgeCls(p);
       const prevP=_prevAreaMap[a.area];
       const delta=prevP!=null?p-prevP:null;
-      const growthHtml=delta!=null&&delta!==0?`<span style="font-size:.6rem;font-weight:700;color:${delta>0?'var(--grn)':'var(--mku)'};margin-left:4px">${delta>0?'↑':'↓'}${Math.abs(delta)}%</span>`:'';
+      const growthHtml=delta!=null&&delta!==0?`<span style="font-size:.6rem;font-weight:700;color:${delta>0?'var(--grn)':'var(--bad)'};margin-left:4px">${delta>0?'↑':'↓'}${Math.abs(delta)}%</span>`:'';
       const isNurisSanur=a.area.includes('NAUGHTY NURIS')&&a.area.includes('SANUR');
       const isNurisSeminyak=a.area.includes('NAUGHTY NURIS')&&a.area.includes('SEMINYAK');
       const rowCls=isNurisSanur?' class="tr-nuris-sanur"':isNurisSeminyak?' class="tr-nuris-seminyak"':'';
@@ -458,11 +458,11 @@ function renderTarget(){
       <td class="num"><strong style="color:#d97706">${fmtRp(areas.reduce((s,a)=>s+(a.bakery_ach||0),0))}</strong></td>
       <td class="num">${fmtRp(areas.reduce((s,a)=>s+_areaTgt(a),0))}</td>
       <td class="num"><strong>${fmtRp(areas.reduce((s,a)=>s+_areaTot(a),0))}</strong></td>
-      <td>${(()=>{const tp2=pct(areas.reduce((s,a)=>s+_areaTot(a),0),areas.reduce((s,a)=>s+_areaTgt(a),0));const prevTotP=_prevDate?pct((_prevAreas.reduce((s,a)=>s+_areaTot(a),0)),(_prevAreas.reduce((s,a)=>s+_areaTgt(a),0))):null;const td=prevTotP!=null?tp2-prevTotP:null;const tarr=td!=null&&td!==0?`<span style="font-size:.6rem;font-weight:700;color:${td>0?'var(--grn)':' var(--mku)'};margin-left:4px">${td>0?'↑':'↓'}${Math.abs(td)}%</span>`:'';return`<span class="badge ${badgeCls(tp2)}">${tp2}%</span>${tarr}`;})()}</td></tr></tfoot>`;
+      <td>${(()=>{const tp2=pct(areas.reduce((s,a)=>s+_areaTot(a),0),areas.reduce((s,a)=>s+_areaTgt(a),0));const prevTotP=_prevDate?pct((_prevAreas.reduce((s,a)=>s+_areaTot(a),0)),(_prevAreas.reduce((s,a)=>s+_areaTgt(a),0))):null;const td=prevTotP!=null?tp2-prevTotP:null;const tarr=td!=null&&td!==0?`<span style="font-size:.6rem;font-weight:700;color:${td>0?'var(--grn)':' var(--bad)'};margin-left:4px">${td>0?'↑':'↓'}${Math.abs(td)}%</span>`:'';return`<span class="badge ${badgeCls(tp2)}">${tp2}%</span>${tarr}`;})()}</td></tr></tfoot>`;
 
   document.getElementById('nestle-table').innerHTML=`
     <thead><tr><th>Channel</th><th>Sales</th><th class="num">Target</th><th class="num">Achieved</th><th>% <span style="font-weight:400;color:var(--txt3);font-size:.58rem">(on track ≥${timePct}%)</span></th></tr></thead>
-    <tbody>${(nestleA||[]).map((n,ni)=>{const p=pct(n.achievement,n.target),cls=badgeCls(p);const prevN=(_prevAreaMap&&_prevNestleArr)?_prevNestleArr[ni]:null;const prevNP=prevN?pct(prevN.achievement,prevN.target):null;const ndelta=prevNP!=null?p-prevNP:null;const narrow=ndelta!=null&&ndelta!==0?`<span style="font-size:.6rem;font-weight:700;color:${ndelta>0?'var(--grn)':'var(--mku)'};margin-left:4px">${ndelta>0?'↑':'↓'}${Math.abs(ndelta)}%</span>`:'';return`<tr>
+    <tbody>${(nestleA||[]).map((n,ni)=>{const p=pct(n.achievement,n.target),cls=badgeCls(p);const prevN=(_prevAreaMap&&_prevNestleArr)?_prevNestleArr[ni]:null;const prevNP=prevN?pct(prevN.achievement,prevN.target):null;const ndelta=prevNP!=null?p-prevNP:null;const narrow=ndelta!=null&&ndelta!==0?`<span style="font-size:.6rem;font-weight:700;color:${ndelta>0?'var(--grn)':'var(--bad)'};margin-left:4px">${ndelta>0?'↑':'↓'}${Math.abs(ndelta)}%</span>`:'';return`<tr>
       <td style="font-weight:600">${n.area}</td>
       <td style="color:var(--txt2);font-size:.68rem">${n.sales||'—'}</td>
       <td class="num" style="color:var(--txt3)">${fmtRp(n.target)}</td>
@@ -574,7 +574,7 @@ function renderDel(){
     if(stats.unf>0&&_worstArea){
       const _affected=new Set(del.filter(r=>r.ket==='UNFULFILLED').map(r=>r.customer)).size;
       const _lostRev=getLost().reduce((s,l)=>s+l.lost,0);
-      _insightEl.innerHTML=`<div style="background:var(--mku-l);border:1px solid var(--mku);border-radius:10px;padding:10px 16px;margin-bottom:12px;font-size:.75rem;display:flex;gap:12px;align-items:center"><span style="font-size:1.2rem">⚠️</span><span><strong>${stats.unf} unfulfilled lines</strong> · ${_affected} customers affected · <strong>${fmtRp(_lostRev)}</strong> lost · Worst area: <strong>${_worstArea[0]}</strong> (${_worstArea[1].t-_worstArea[1].ok} issues)</span></div>`;
+      _insightEl.innerHTML=`<div style="background:var(--bad-l);border:1px solid var(--bad);border-radius:10px;padding:10px 16px;margin-bottom:12px;font-size:.75rem;display:flex;gap:12px;align-items:center"><span style="font-size:1.2rem">⚠️</span><span><strong>${stats.unf} unfulfilled lines</strong> · ${_affected} customers affected · <strong>${fmtRp(_lostRev)}</strong> lost · Worst area: <strong>${_worstArea[0]}</strong> (${_worstArea[1].t-_worstArea[1].ok} issues)</span></div>`;
     } else {
       _insightEl.innerHTML=`<div style="background:var(--grn-l);border:1px solid var(--grn);border-radius:10px;padding:10px 16px;margin-bottom:12px;font-size:.75rem;display:flex;gap:12px;align-items:center"><span style="font-size:1.2rem">✅</span><span><strong>All ${stats.tot} deliveries fulfilled.</strong> No issues today.</span></div>`;
     }
@@ -584,8 +584,8 @@ function renderDel(){
   document.getElementById('del-kpis').innerHTML=`
     <div class="kpi-card c-grn"><div class="kpi-icon grn">✅</div><div class="kpi-label">Total Deliveries</div><div class="kpi-value">${stats.tot}</div><div class="kpi-sub">Dispatched</div></div>
     <div class="kpi-card c-grn"><div class="kpi-icon grn">📦</div><div class="kpi-label">Fulfilled</div><div class="kpi-value grn">${stats.ful}</div><div class="kpi-sub">${pct(stats.ful,stats.tot)}% rate</div></div>
-    <div class="kpi-card ${stats.unf>0?'c-mku':'c-grn'}"><div class="kpi-icon ${stats.unf>0?'mku':'grn'}">🚫</div><div class="kpi-label">Unfulfilled</div><div class="kpi-value ${stats.unf>0?'mku':''}">${stats.unf}</div><div class="kpi-sub">Not delivered</div></div>
-    <div class="kpi-card ${_dLost>0?'c-mku':'c-gray'}"><div class="kpi-icon ${_dLost>0?'mku':'gray'}">💸</div><div class="kpi-label">Lost sales</div><div class="kpi-value ${_dLost>0?'mku':''}" style="font-size:1rem">${fmtRp(_dLost)}</div><div class="kpi-sub">${stats.unf} unfulfilled</div></div>
+    <div class="kpi-card ${stats.unf>0?'c-bad':'c-grn'}"><div class="kpi-icon ${stats.unf>0?'bad':'grn'}">🚫</div><div class="kpi-label">Unfulfilled</div><div class="kpi-value ${stats.unf>0?'bad':''}">${stats.unf}</div><div class="kpi-sub">Not delivered</div></div>
+    <div class="kpi-card ${_dLost>0?'c-bad':'c-gray'}"><div class="kpi-icon ${_dLost>0?'bad':'gray'}">💸</div><div class="kpi-label">Lost sales</div><div class="kpi-value ${_dLost>0?'bad':''}" style="font-size:1rem">${fmtRp(_dLost)}</div><div class="kpi-sub">${stats.unf} unfulfilled</div></div>
     <div class="kpi-card c-gray"><div class="kpi-icon gray">🏢</div><div class="kpi-label">Areas Served</div><div class="kpi-value">${Object.keys(stats.by_area).length}</div><div class="kpi-sub">Unique areas</div></div>`;
 
   const aS=Object.entries(stats.by_area).sort((a,b)=>b[1].t-a[1].t);
@@ -638,7 +638,7 @@ function renderReps(){
     const droppedCount=reps.filter(([n])=>Object.entries(prevCustsByRep[n]||{}).some(([c])=>!todayCusts.has(c))).length;
     _rInsEl.innerHTML=`<div style="background:var(--bg);border:1px solid var(--bdr);border-radius:10px;padding:10px 16px;margin-bottom:12px;font-size:.75rem;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
       <span>🏆 <strong>Top rep:</strong> ${topRep?topRep[0]+' · '+fmtRp(topRep[1]):'—'}</span>
-      ${belowYest>0?`<span style="color:var(--mku)">📉 <strong>${belowYest} rep${belowYest>1?'s':''}</strong> below yesterday</span>`:'<span style="color:var(--grn)">📈 All reps up vs yesterday</span>'}
+      ${belowYest>0?`<span style="color:var(--bad)">📉 <strong>${belowYest} rep${belowYest>1?'s':''}</strong> below yesterday</span>`:'<span style="color:var(--grn)">📈 All reps up vs yesterday</span>'}
       ${droppedCount>0?`<span style="color:var(--org)">⚠️ <strong>${droppedCount} rep${droppedCount>1?'s':''}</strong> with dropped customers</span>`:'<span style="color:var(--grn)">✅ No dropped customers</span>'}
     </div>`;
   }
@@ -669,7 +669,7 @@ function renderReps(){
     if(_prevD&&prevRev>0){
       const diff=rev-prevRev,gPct=Math.round(diff/prevRev*100);
       const gPctCap=Math.min(Math.abs(gPct),999)*(gPct>=0?1:-1);
-      const col=gPct>0?'var(--grn)':gPct<0?'var(--mku)':'var(--txt3)';
+      const col=gPct>0?'var(--grn)':gPct<0?'var(--bad)':'var(--txt3)';
       const arrow=gPct>0?'▲':gPct<0?'▼':'';
       growthHtml=`<div style="font-weight:700;color:${col};font-size:.78rem;white-space:nowrap">${arrow} ${Math.abs(gPctCap)}%${Math.abs(gPct)>999?'+':''}</div><div style="font-size:.6rem;color:var(--txt3)">${diff>0?'+':''}${fmtRp(diff)}</div>`;
     } else if(_prevD&&prevRev===0&&rev>0){
@@ -684,7 +684,7 @@ function renderReps(){
       <td class="num">${orders||'—'}</td>
       <td class="num">${custList.length||'—'}</td>
       <td style="font-size:.65rem;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${biggest?`<span style="font-weight:600">${biggest[0]}</span><br><span style="color:var(--txt3)">${fmtRp(biggest[1])}</span>`:'—'}</td>
-      <td style="font-size:.65rem;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${dropped?`<span style="color:var(--mku);font-weight:600">⚠ ${dropped[0]}</span><br><span style="color:var(--txt3);font-size:.58rem">last ${fmtD(dropped[1].lastSeen)}</span>`:'<span style="color:var(--grn);font-size:.63rem">✓ all active</span>'}</td>
+      <td style="font-size:.65rem;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${dropped?`<span style="color:var(--bad);font-weight:600">⚠ ${dropped[0]}</span><br><span style="color:var(--txt3);font-size:.58rem">last ${fmtD(dropped[1].lastSeen)}</span>`:'<span style="color:var(--grn);font-size:.63rem">✓ all active</span>'}</td>
       <td><div class="pb"><div class="pb-fill" style="width:${Math.round(rev/max*100)}%;background:${i===0?'var(--mks)':i<3?'#93b4f8':'#c7d8fc'}"></div></div></td>
     </tr>`;
   }).join('')}</tbody>`;
@@ -715,7 +715,7 @@ function renderStock(f){
 
   document.getElementById('stk-kpis').innerHTML=`
     <div class="kpi-card c-gray"><div class="kpi-icon gray">📦</div><div class="kpi-label">Active SKUs</div><div class="kpi-value">${totalSKU}</div><div class="kpi-sub">${dl}</div></div>
-    <div class="kpi-card c-mku"><div class="kpi-icon mku">🔴</div><div class="kpi-label">Out of Stock</div><div class="kpi-value mku">${outCnt}</div><div class="kpi-sub">Selling items at zero · +${idleCnt} unsold 3 mo.</div></div>
+    <div class="kpi-card c-bad"><div class="kpi-icon bad">🔴</div><div class="kpi-label">Out of Stock</div><div class="kpi-value bad">${outCnt}</div><div class="kpi-sub">Selling items at zero · +${idleCnt} unsold 3 mo.</div></div>
     <div class="kpi-card c-org"><div class="kpi-icon org">⚠️</div><div class="kpi-label">Critical &lt;3 days</div><div class="kpi-value org">${critCnt}</div><div class="kpi-sub">Urgent reorder</div></div>
     <div class="kpi-card c-gray"><div class="kpi-icon gray">💀</div><div class="kpi-label">Dead Stock</div><div class="kpi-value gray">${deadCnt}</div><div class="kpi-sub">High stock, low sales</div></div>`;
 
@@ -742,14 +742,14 @@ function renderStock(f){
   
   document.getElementById('sg').innerHTML=filtered.map(s=>{
     let stl = s.st==='dead' ? 'background:var(--bg);border:1px solid #94a3b8;' : '';
-    let lrHtml = s.lostRev > 0 ? `<div style="font-size:.65rem;color:var(--mku);margin-top:4px;font-weight:700">Lost: ${fmtRp(s.lostRev)}</div>` : '';
+    let lrHtml = s.lostRev > 0 ? `<div style="font-size:.65rem;color:var(--bad);margin-top:4px;font-weight:700">Lost: ${fmtRp(s.lostRev)}</div>` : '';
     return `<div class="si ${s.st}" style="${stl}"><div class="si-code">${s.code||s.c||''}${company==='ALL'?' · <b>'+s.co+'</b>':''}</div><div class="si-name">${s.name||s.n||''}</div>${lrHtml}<div class="si-bottom"><div class="si-qty ${s.st}">${(s.saldo||s.s||0)<=0?'0':fmtQ(s.saldo||s.s||0)}<span style="font-size:.6rem;font-weight:400;margin-left:2px">${s.unit||s.u||''}</span></div><div class="si-days ${s.st}">${s.st==='dead'?'DEAD':(s.saldo||s.s||0)<=0?'OUT':(s.buf||s.bf||0)>0?fmtQ(s.buf||s.bf||0)+'d':'—'}</div></div></div>`;
   }).join('')||'<p style="color:var(--txt3);padding:20px;font-size:.75rem">No items.</p>';
 }
 
 // ── Lost sales ── one formula: (ordered − shipped) × unit price, per delivery line (pipeline: make_lost)
 const LOST_WHY={
-  out:{short:'out of stock',label:'Out of stock',col:'var(--mku)',act:'Buy more, chase the supplier'},
+  out:{short:'out of stock',label:'Out of stock',col:'var(--bad)',act:'Buy more, chase the supplier'},
   short:{short:'short stock',label:'Not enough stock',col:'var(--org)',act:'Order larger quantities'},
   avail:{short:'stock was OK',label:'Stock was available',col:'var(--pur)',act:'Check allocation, picking, delivery'},
   unknown:{short:'unlisted item',label:'Not in stock list',col:'var(--txt3)',act:'Check the item code mapping'}};
@@ -766,7 +766,7 @@ function getLost(){
 function setLostReason(k){lostReason=lostReason===k?'all':k;renderLost();}
 function lostBars(id,rows){
   const mx=rows.length?rows[0][1]:1;
-  document.getElementById(id).innerHTML=rows.length?rows.map(([k,v,n])=>`<div style="display:grid;grid-template-columns:minmax(0,1.7fr) 1fr 74px;gap:10px;align-items:center;padding:5px 0;font-size:.72rem"><span title="${esc(k)} · ${n} lines" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k)}</span><span style="height:6px;border-radius:3px;background:var(--bg)"><span style="display:block;height:100%;width:${Math.max(3,v/mx*100)}%;border-radius:3px;background:var(--mku)"></span></span><span style="font-weight:700;text-align:right">${fmtRp(v)}</span></div>`).join(''):'<div style="padding:14px 0;color:var(--txt3);font-size:.74rem">Nothing lost</div>';
+  document.getElementById(id).innerHTML=rows.length?rows.map(([k,v,n])=>`<div style="display:grid;grid-template-columns:minmax(0,1.7fr) 1fr 74px;gap:10px;align-items:center;padding:5px 0;font-size:.72rem"><span title="${esc(k)} · ${n} lines" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k)}</span><span style="height:6px;border-radius:3px;background:var(--bg)"><span style="display:block;height:100%;width:${Math.max(3,v/mx*100)}%;border-radius:3px;background:var(--bad)"></span></span><span style="font-weight:700;text-align:right">${fmtRp(v)}</span></div>`).join(''):'<div style="padding:14px 0;color:var(--txt3);font-size:.74rem">Nothing lost</div>';
 }
 // Items that keep running out: days at zero stock (stock snapshots) vs the orders lost while out/short
 function renderRepeatOut(all,dates){
@@ -783,8 +783,8 @@ function renderRepeatOut(all,dates){
   const rows=Object.values(g).map(x=>({...x,out:(outDays[x.code]||x.days).size})).filter(x=>x.out>=2||x.days.size>=2).sort((a,b)=>b.rp-a.rp).slice(0,12);
   document.getElementById('repeat-sub').textContent='out on 2+ days · of '+dates.length+' days';
   document.getElementById('tbl-repeat').innerHTML=`<thead><tr><th>Product</th><th class="num">Days out</th><th class="num">Lost orders</th><th class="num">Customers</th><th class="num">Lost</th><th>Now</th></tr></thead><tbody>${rows.map(x=>{
-    const c=cur[x.code],nw=!c?'—':c.st==='out'?'<span style="color:var(--mku);font-weight:700">Still out</span>':c.st==='critical'||c.st==='low'?'<span style="color:var(--org);font-weight:700">Low · '+fmtQ(c.saldo)+'</span>':'<span style="color:var(--grn);font-weight:600">In stock · '+fmtQ(c.saldo)+'</span>';
-    return `<tr><td style="font-weight:600">${esc(x.name)}</td><td class="num"><strong>${x.out}</strong> / ${dates.length}</td><td class="num">${x.n}</td><td class="num">${x.cust.size}</td><td class="num" style="font-weight:700;color:var(--mku)">${x.rp?fmtRp(x.rp):'—'}</td><td>${nw}</td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--txt3)">No item ran out repeatedly</td></tr>'}</tbody>`;
+    const c=cur[x.code],nw=!c?'—':c.st==='out'?'<span style="color:var(--bad);font-weight:700">Still out</span>':c.st==='critical'||c.st==='low'?'<span style="color:var(--org);font-weight:700">Low · '+fmtQ(c.saldo)+'</span>':'<span style="color:var(--grn);font-weight:600">In stock · '+fmtQ(c.saldo)+'</span>';
+    return `<tr><td style="font-weight:600">${esc(x.name)}</td><td class="num"><strong>${x.out}</strong> / ${dates.length}</td><td class="num">${x.n}</td><td class="num">${x.cust.size}</td><td class="num" style="font-weight:700;color:var(--bad)">${x.rp?fmtRp(x.rp):'—'}</td><td>${nw}</td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--txt3)">No item ran out repeatedly</td></tr>'}</tbody>`;
 }
 function renderLost(){
   const all=getLost(), total=all.reduce((s,l)=>s+l.lost,0);
@@ -797,13 +797,13 @@ function renderLost(){
     const pm=RAW.months[pk],pd=pm.dates.length;
     const pt=pm.dates.reduce((s,d)=>s+(((pm.delivery_by_date[d]||{}).lost||[]).filter(l=>company==='ALL'||l.co===company).reduce((a,l)=>a+l.lost,0)),0);
     if(pt>0&&dates.length){const cur=total/dates.length,prev=pt/pd,ch=Math.round((cur/prev-1)*100);
-      delta=`<span style="font-weight:700;color:var(--${ch>0?'mku':'grn'})">${ch>0?'▲':'▼'} ${Math.abs(ch)}%</span> per day vs ${pm.label.split(' ')[0]} (${fmtRp(prev)}/day)`;}
+      delta=`<span style="font-weight:700;color:var(--${ch>0?'bad':'grn'})">${ch>0?'▲':'▼'} ${Math.abs(ch)}%</span> per day vs ${pm.label.split(' ')[0]} (${fmtRp(prev)}/day)`;}
   }
   const incompl=dates.filter(d=>((((RAW.months[d.slice(0,7)]||{}).delivery_by_date||{})[d]||{}).lost_complete)===false).length;
   const noQty=all.filter(l=>l.short==null).length, noPrice=all.filter(l=>l.short&&!l.price).length;
   const note=(incompl||noQty||noPrice)?`<div style="font-size:.66rem;color:var(--txt3);margin-top:8px">Treat earlier totals as a floor: ${incompl?incompl+' day(s) only recorded fully-missed lines (partial shipments weren\'t stored). ':''}${noQty?noQty+' line(s) have no quantity. ':''}${noPrice?noPrice+' line(s) have no known price.':''}</div>`:'';
   document.getElementById('lost-head').innerHTML=`<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap">
-    <div><div class="kpi-label">Lost sales · ${activeDate==='ALL'?(RAW.months[ck]||{}).label||'':fmtD(activeDate)}</div><div class="kpi-value mku" style="font-size:2rem">${fmtRp(total)}</div></div>
+    <div><div class="kpi-label">Lost sales · ${activeDate==='ALL'?(RAW.months[ck]||{}).label||'':fmtD(activeDate)}</div><div class="kpi-value bad" style="font-size:2rem">${fmtRp(total)}</div></div>
     <div style="font-size:.78rem;line-height:1.6;color:var(--txt2)"><strong>${sales>0?(total/sales*100).toFixed(1)+'%':'—'}</strong> of sales · <strong>${all.length}</strong> lines · <strong>${new Set(all.map(l=>l.customer)).size}</strong> customers<br>${delta}</div></div>${note}</div>`;
 
   const byWhy={};all.forEach(l=>{const w=byWhy[l.reason]||(byWhy[l.reason]={rp:0,n:0});w.rp+=l.lost;w.n++;});
@@ -828,7 +828,7 @@ function renderLost(){
 
   const rows=[...L].sort((a,b)=>b.lost-a.lost||b.date.localeCompare(a.date));
   document.getElementById('lost-count').textContent=(lostReason==='all'?'':LOST_WHY[lostReason].label+' · ')+rows.length+' lines'+(rows.length>300?' (top 300)':'');
-  document.getElementById('tbl-lost').innerHTML=`<thead><tr><th>Date</th><th>Co</th><th>Customer</th><th>Product</th><th class="num">Ordered</th><th class="num">Shipped</th><th class="num">Lost</th><th>Why</th></tr></thead><tbody>${rows.slice(0,300).map(l=>`<tr><td>${fmtD(l.date)}</td><td>${l.co}</td><td style="font-weight:600">${esc(l.customer)}</td><td>${esc(l.product)}</td><td class="num">${l.qty_so==null?'—':fmtQ(l.qty_so)} ${esc(l.unit)}</td><td class="num">${fmtQ(l.qty_bs)}</td><td class="num" style="font-weight:700;color:var(--mku)">${l.lost?fmtRp(l.lost):'—'}</td><td><span style="color:${LOST_WHY[l.reason].col};font-weight:600">${LOST_WHY[l.reason].short}</span></td></tr>`).join('')||'<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--txt3)">Nothing lost</td></tr>'}</tbody>`;
+  document.getElementById('tbl-lost').innerHTML=`<thead><tr><th>Date</th><th>Co</th><th>Customer</th><th>Product</th><th class="num">Ordered</th><th class="num">Shipped</th><th class="num">Lost</th><th>Why</th></tr></thead><tbody>${rows.slice(0,300).map(l=>`<tr><td>${fmtD(l.date)}</td><td>${l.co}</td><td style="font-weight:600">${esc(l.customer)}</td><td>${esc(l.product)}</td><td class="num">${l.qty_so==null?'—':fmtQ(l.qty_so)} ${esc(l.unit)}</td><td class="num">${fmtQ(l.qty_bs)}</td><td class="num" style="font-weight:700;color:var(--bad)">${l.lost?fmtRp(l.lost):'—'}</td><td><span style="color:${LOST_WHY[l.reason].col};font-weight:600">${LOST_WHY[l.reason].short}</span></td></tr>`).join('')||'<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--txt3)">Nothing lost</td></tr>'}</tbody>`;
 }
 
 function tog(id){document.getElementById(id).classList.toggle('open');}
@@ -972,7 +972,7 @@ function renderMoM(){
   const curRate=_curElapsed>0?curRev/_curElapsed:0;
   const prevRate=_prevElapsed>0?prevRev/_prevElapsed:0;
   const rateChg=prevRate>0?Math.round((curRate-prevRate)/prevRate*100):0;
-  const col=rateChg>=0?'var(--grn)':'var(--mku)';
+  const col=rateChg>=0?'var(--grn)':'var(--bad)';
   const curTgt=Object.values((curMo.targets_by_date||{})[curDates[curDates.length-1]]?.targets||{}).reduce((s,t)=>s+(t.target||0),0)||0;
   const _projY=parseInt(curKey.split('-')[0]),_projM=parseInt(curKey.split('-')[1]);
   const _monthStart=curKey+'-01';
@@ -984,7 +984,7 @@ function renderMoM(){
   const projRev=curRev+(curRateWork*daysLeft);
   const reqPace=curTgt>0&&daysLeft>0?Math.round((curTgt-curRev)/daysLeft):0;
   const projPct=curTgt>0?Math.round(projRev/curTgt*100):0;
-  const projCol=projPct>=100?'var(--grn)':projPct>=80?'var(--org)':'var(--mku)';
+  const projCol=projPct>=100?'var(--grn)':projPct>=80?'var(--org)':'var(--bad)';
   momEl.innerHTML=`<div class="card" style="margin-bottom:14px"><div class="card-hdr"><div class="card-title"><div class="ci mks">📈</div>Month-on-Month Run Rate</div><span class="card-sub">${prevMo.label||prevKey} → ${curMo.label||curKey}</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">${prevMo.label||prevKey}</div><div style="font-size:1rem;font-weight:800">${fmtRp(prevRev)}</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(prevRate)}/day · ${prevDates.length} days</div></div><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">${curMo.label||curKey} (${curDN} days)</div><div style="font-size:1rem;font-weight:800">${fmtRp(curRev)}</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(curRate)}/day</div></div><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">Run Rate Change</div><div style="font-size:1.4rem;font-weight:800;color:${col}">${rateChg>=0?'▲':'▼'} ${Math.abs(rateChg)}%</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(curRate)}/day vs ${fmtRp(prevRate)}/day</div></div><div style="text-align:center;padding:12px;background:var(--mks-l);border-radius:10px;border:1px solid #c7d8fc"><div style="font-size:.6rem;font-weight:700;color:var(--mks);text-transform:uppercase;margin-bottom:6px">Projected Month-End</div><div style="font-size:1.1rem;font-weight:800;color:${projCol}">${fmtRp(projRev)}</div><div style="font-size:.7rem;font-weight:800;color:${projCol};margin-top:2px">${projPct}% of target</div><div style="font-size:.6rem;color:var(--txt3);margin-top:3px">${reqPace>0?'Need '+fmtRp(reqPace)+'/day · ':''} ${daysLeft} days left</div></div></div></div>`;
 }
 
@@ -1010,10 +1010,10 @@ function renderBusiness(){
       <div style="background:var(--bg);border:1px solid var(--bdr);border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;gap:24px;flex-wrap:wrap;font-size:.75rem">
         <span>👥 <strong>${allCusts.length}</strong> total customers</span>
         <span style="color:var(--grn)">✅ <strong>${activeNow}</strong> active in ${latestMon}</span>
-        ${droppedOff>0?`<span style="color:var(--mku)">⚠️ <strong>${droppedOff}</strong> dropped off vs last month</span>`:''}
+        ${droppedOff>0?`<span style="color:var(--bad)">⚠️ <strong>${droppedOff}</strong> dropped off vs last month</span>`:''}
         ${topCust?`<span>🏆 Top: <strong>${topCust.name}</strong> · ${fmtRp(topCust.total)}</span>`:''}
       </div>
-      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci grn">📍</div>Area Performance — Monthly Revenue</div></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Area</th><th>Div</th>${cols.map(m=>`<th class="num">${m.slice(0,3)}</th>`).join('')}<th class="num">Total</th><th>Trend</th></tr></thead><tbody>${rows.map(a=>{const vals=cols.map(m=>a.monthly[m]||0);const last=vals[vals.length-1],prev=vals[vals.length-2]||0;const trend=prev>0?Math.round((last-prev)/prev*100):0;const col=trend>0?'var(--grn)':trend<0?'var(--mku)':'var(--txt3)';const arrow=trend>0?'▲'+trend+'%':trend<0?'▼'+Math.abs(trend)+'%':'—';return`<tr><td style="font-weight:600;font-size:.7rem">${a.name}</td><td style="font-size:.63rem;color:var(--txt3)">${(a.division||'').replace(' Bali','')}</td>${vals.map(v=>`<td class="num">${fmtRp(v)}</td>`).join('')}<td class="num" style="font-weight:700">${fmtRp(a.total)}</td><td style="font-weight:700;color:${col};font-size:.7rem">${arrow}</td></tr>`;}).join('')}</tbody></table></div></div>`;
+      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci grn">📍</div>Area Performance — Monthly Revenue</div></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Area</th><th>Div</th>${cols.map(m=>`<th class="num">${m.slice(0,3)}</th>`).join('')}<th class="num">Total</th><th>Trend</th></tr></thead><tbody>${rows.map(a=>{const vals=cols.map(m=>a.monthly[m]||0);const last=vals[vals.length-1],prev=vals[vals.length-2]||0;const trend=prev>0?Math.round((last-prev)/prev*100):0;const col=trend>0?'var(--grn)':trend<0?'var(--bad)':'var(--txt3)';const arrow=trend>0?'▲'+trend+'%':trend<0?'▼'+Math.abs(trend)+'%':'—';return`<tr><td style="font-weight:600;font-size:.7rem">${a.name}</td><td style="font-size:.63rem;color:var(--txt3)">${(a.division||'').replace(' Bali','')}</td>${vals.map(v=>`<td class="num">${fmtRp(v)}</td>`).join('')}<td class="num" style="font-weight:700">${fmtRp(a.total)}</td><td style="font-weight:700;color:${col};font-size:.7rem">${arrow}</td></tr>`;}).join('')}</tbody></table></div></div>`;
     }
     const el2=document.getElementById('biz-seg');
     if(el2&&_CUST){
@@ -1070,7 +1070,7 @@ function renderCustomerSearch(q){
   all.sort((a,b)=>b.total-a.total);
   const _latMon=(_CUST.months||[]).slice(-1)[0]||'May';
   const _prevMon=(_CUST.months||[]).slice(-2,-1)[0]||'';
-  el.innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">👥</div>Customer Profiles</div><span class="card-sub">${all.length} customers</span></div><div style="margin-bottom:12px;padding:12px 16px 0"><input type="text" value="${q||''}" placeholder="Search customer or rep..." oninput="renderCustomerSearch(this.value)" style="width:100%;padding:8px 12px;border:1px solid var(--bdr);border-radius:8px;font-size:.75rem;font-family:inherit"></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Customer</th><th>Rep</th><th>Segment</th><th class="num">Total Spend</th><th>Last Order</th><th>Status</th></tr></thead><tbody>${all.slice(0,50).map(c=>{const isActive=c.last_month===_latMon;const isRecent=c.last_month===_prevMon;const statusCol=isActive?'var(--grn)':isRecent?'var(--org)':'var(--mku)';const statusLbl=isActive?'Active':isRecent?'Last month':'Inactive';return`<tr><td style="font-weight:600;font-size:.7rem">${c.name}</td><td style="font-size:.65rem;color:var(--txt2)">${c.rep}</td><td style="font-size:.63rem">${c.group||'—'}</td><td class="num" style="font-weight:700;color:var(--mks)">${fmtRp(c.total)}</td><td style="font-size:.65rem;color:var(--txt3)">${c.last_month||'—'}</td><td><span style="font-size:.6rem;font-weight:700;color:${statusCol};background:${isActive?'var(--grn-l)':isRecent?'var(--org-l)':'var(--mku-l)'};padding:2px 7px;border-radius:4px">${statusLbl}</span></td></tr>`;}).join('')}</tbody></table></div></div>`;
+  el.innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">👥</div>Customer Profiles</div><span class="card-sub">${all.length} customers</span></div><div style="margin-bottom:12px;padding:12px 16px 0"><input type="text" value="${q||''}" placeholder="Search customer or rep..." oninput="renderCustomerSearch(this.value)" style="width:100%;padding:8px 12px;border:1px solid var(--bdr);border-radius:8px;font-size:.75rem;font-family:inherit"></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Customer</th><th>Rep</th><th>Segment</th><th class="num">Total Spend</th><th>Last Order</th><th>Status</th></tr></thead><tbody>${all.slice(0,50).map(c=>{const isActive=c.last_month===_latMon;const isRecent=c.last_month===_prevMon;const statusCol=isActive?'var(--grn)':isRecent?'var(--org)':'var(--bad)';const statusLbl=isActive?'Active':isRecent?'Last month':'Inactive';return`<tr><td style="font-weight:600;font-size:.7rem">${c.name}</td><td style="font-size:.65rem;color:var(--txt2)">${c.rep}</td><td style="font-size:.63rem">${c.group||'—'}</td><td class="num" style="font-weight:700;color:var(--mks)">${fmtRp(c.total)}</td><td style="font-size:.65rem;color:var(--txt3)">${c.last_month||'—'}</td><td><span style="font-size:.6rem;font-weight:700;color:${statusCol};background:${isActive?'var(--grn-l)':isRecent?'var(--org-l)':'var(--bad-l)'};padding:2px 7px;border-radius:4px">${statusLbl}</span></td></tr>`;}).join('')}</tbody></table></div></div>`;
 }
 
 function switchTabBiz(){switchTab('biz');renderBusiness();}
