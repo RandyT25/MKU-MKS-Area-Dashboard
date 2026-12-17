@@ -19,6 +19,7 @@ UPLOADS_DIR   = REPO_ROOT / "uploads"
 ARCHIVE_DIR   = UPLOADS_DIR / "archive"
 DATA_JS       = REPO_ROOT / "docs" / "data.js"
 DATA_SALES_JS = REPO_ROOT / "docs" / "data_sales.js"
+CUSTOMERS_JS  = REPO_ROOT / "docs" / "customers.js"
 
 # Add dates here that are off days (no delivery, no data expected)
 OFF_DAYS = [
@@ -356,42 +357,77 @@ def parse_delivery(path):
     # Detect format: legacy .xls has 12 cols with a 4-row header;
     # standard .xlsx has 13+ cols with a 1-row header.
     probe = pd.read_excel(xl, sheet_name=sheet, header=None, nrows=1)
-    ncols = probe.shape[1]
-    is_legacy = ncols <= 12
+    is_legacy = probe.shape[1] <= 12
     skip = 4 if is_legacy else 1
     df = pd.read_excel(xl, sheet_name=sheet, header=None, skiprows=skip)
+    s_ = lambda v: "" if pd.isna(v) else str(v).strip()
     rows = []
+    last = None  # previous SO's header fields; blank-"No. SO" rows are extra product lines of it
     for _, row in df.iterrows():
-        r = list(row); no_so = r[2]
-        if pd.isna(no_so) or str(no_so).strip().lower() in ("","nan","no. so"): continue
-        no_so_s = str(no_so).strip()
-        if not no_so_s.startswith("SO-"): continue
-        if is_legacy:
-            # col: 0=seq, 1=date, 2=no_so, 3=customer, 4=sales,
-            #      5=prod_code, 6=prod_name, 7=brand, 8=so_kg,
-            #      9=unit, 10=bs_pcs, 11=keterangan
-            ket_raw = str(r[11]).strip() if len(r) > 11 and not pd.isna(r[11]) else ""
-            rows.append({"no_so":no_so_s,
-                "area":"",
-                "customer":str(r[3]).strip() if not pd.isna(r[3]) else "",
-                "sales":norm_sales(r[4]),
-                "product":str(r[5]).strip() if not pd.isna(r[5]) else "",
-                "unit":str(r[9]).strip() if len(r) > 9 and not pd.isna(r[9]) else "",
-                "qty_bs":fval(r[10]) if len(r) > 10 else 0.0,
-                "ket":"UNFULFILLED" if ket_raw.upper().startswith("UN") else "FULFILLED"})
+        r = list(row); no_so_s = s_(r[2])
+        code = s_(r[5 if is_legacy else 6])
+        if no_so_s.lower() in ("", "nan", "no. so"):
+            if not last or not code: continue
+            no_so_s, area, cust, sales = last
         else:
-            ket_raw = str(r[12]).strip() if len(r) > 12 and not pd.isna(r[12]) else ""
-            p_code = str(r[6]).strip() if not pd.isna(r[6]) else ""
-            p_name = str(r[7]).strip() if len(r) > 7 and not pd.isna(r[7]) else p_code
-            rows.append({"no_so":no_so_s,
-                "area":str(r[3]).strip() if not pd.isna(r[3]) else "",
-                "customer":str(r[4]).strip() if not pd.isna(r[4]) else "",
-                "sales":norm_sales(r[5]),
-                "product":p_name or p_code,
-                "unit":str(r[9]).strip() if not pd.isna(r[9]) else "",
-                "qty_bs":fval(r[11]),
-                "ket":"UNFULFILLED" if ket_raw.upper().startswith("UN") else "FULFILLED"})
+            if not no_so_s.startswith("SO-"): continue
+            if is_legacy: area, cust, sales = "", s_(r[3]), norm_sales(r[4])
+            else: area, cust, sales = s_(r[3]), s_(r[4]), norm_sales(r[5])
+            last = (no_so_s, area, cust, sales)
+        if is_legacy:
+            # 5=prod_code, 6=prod_name, 8=qty SO, 9=unit, 10=qty BS, 11=keterangan
+            name, qso, unit, qbs, ket = s_(r[6]), r[8], s_(r[9]), r[10], s_(r[11]) if len(r) > 11 else ""
+        else:
+            # 6=code, 7=name, 9=qty SO, 10=unit (Satuan), 11=qty BS (shipped), 12=KET
+            name, qso, unit, qbs, ket = s_(r[7]), r[9], s_(r[10]), r[11], s_(r[12]) if len(r) > 12 else ""
+        rows.append({"no_so":no_so_s,"area":area,"customer":cust,"sales":sales,
+            "product":name or code,"code":code,"unit":unit,
+            "qty_so":fval(qso),"qty_bs":fval(qbs),
+            "ket":"UNFULFILLED" if ket.upper().startswith("UN") else "FULFILLED"})
     return rows
+
+# ── Lost sales (one formula everywhere) ───────────────────────────
+# lost qty = ordered - shipped on every delivery line (all of it when UNFULFILLED);
+# lost Rp  = lost qty x last known unit price; reason comes from that day's stock.
+
+def _num(x):
+    try: return float(x)
+    except (TypeError, ValueError): return None
+
+def update_prices(prices, so_rows):
+    for r in so_rows:
+        fj = r.get("fj_pcs") or 0
+        if fj > 0 and r.get("revenue", 0) > 0:
+            for k in (r.get("product_code"), r.get("product_name"), r.get("product")):
+                if k: prices[k] = r["revenue"] / fj
+
+def stock_index(items):
+    ix = {}
+    for s in items:
+        ix[s["code"]] = ix[s["name"].lower()] = (s["saldo"], s["st"])
+    return ix
+
+def make_lost(rows, co, stock_ix, prices, names, complete_stock):
+    out = []
+    for r in rows:
+        qs, qb = r.get("qty_so"), r.get("qty_bs") or 0
+        if qs is None: short = None
+        elif r["ket"] == "UNFULFILLED" and qb == 0: short = qs
+        else: short = max(qs - qb, 0)
+        if short is not None and short <= 1e-9: continue
+        code, name = r.get("code", ""), r["product"]
+        if not code and name in names: code = name  # old rows hold the code in `product`
+        name = names.get(code) or names.get(name) or name
+        price = prices.get(code) or prices.get(r["product"]) or prices.get(name) or 0
+        hit = stock_ix.get(code) or stock_ix.get(name.lower())
+        if hit: saldo, st = hit; reason = "out" if saldo <= 0 else ("short" if short and saldo < qs else "avail")
+        else: reason = "unknown" if complete_stock else "avail"  # compressed days omit OK items
+        out.append({"no_so":r["no_so"],"co":co,"area":(r.get("area") or "").strip(),
+            "customer":r["customer"],"sales":r["sales"],"product":name,"code":code,
+            "unit":r.get("unit",""),"qty_so":qs,"qty_bs":qb,"short":short,
+            "price":round(price,2),"lost":round(price*short) if short else 0,
+            "reason":reason,"full":r["ket"]=="UNFULFILLED"})
+    return out
 
 def get_cumulative_so_rev(months_data, date_str):
     """Get cumulative SO revenue per sales rep up to and including date_str."""
@@ -718,6 +754,52 @@ def load_existing():
 
 # ── Main ──────────────────────────────────────────────────────────
 
+def day_lost(raw, so_rows, mku_del, mks_del, mku_stock, mks_stock):
+    prices = raw.setdefault("prices", {})
+    update_prices(prices, so_rows)
+    names = {x["code"]: x["name"] for x in mku_stock + mks_stock}
+    return (make_lost(mku_del, "MKU", stock_index(mku_stock), prices, names, True)
+          + make_lost(mks_del, "MKS", stock_index(mks_stock), prices, names, True))
+
+def backfill_lost():
+    """One-off: add `lost` to days that lack it, from stored issues / full rows.
+    Prices bootstrap from customers.js. Older days only hold full misses (partial
+    shipments were never stored), so they are flagged complete=False."""
+    raw = load_existing()
+    cj = json.loads(CUSTOMERS_JS.read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
+    prices = raw.setdefault("prices", {}); names = {}
+    order = {m: i for i, m in enumerate(cj["months"])}
+    best = {}
+    for rep in cj["by_rep"].values():
+        for c in rep["customers"].values():
+            for p in c["products"]:
+                if p["qty"] > 0 and p["value"] > 0:
+                    k = p["code"]; i = order.get(p["month"], -1)
+                    names[k] = p["name"]
+                    if k not in best or i >= best[k][0]: best[k] = (i, p["value"] / p["qty"], p["name"])
+    for k, (_, pr, nm) in best.items(): prices.setdefault(k, pr); prices.setdefault(nm, pr)
+    update_prices(prices, raw.get("so", []))
+    n = 0
+    for mo in raw["months"].values():
+        for d, dl in mo["delivery_by_date"].items():
+            if "lost" in dl: continue
+            stk = mo["stock_by_date"].get(d, {})
+            full = "mku_full" in dl
+            rows = {"MKU": dl.get("mku_full") if full else [r for r in dl["issues"] if r["no_so"].startswith("SO-KU")],
+                    "MKS": dl.get("mks_full") if full else [r for r in dl["issues"] if not r["no_so"].startswith("SO-KU")]}
+            lost = []
+            for co in ("MKU", "MKS"):
+                rs = []
+                for r in rows[co]:
+                    r = dict(r)
+                    if "qty_so" not in r: r["qty_so"] = _num(r.get("unit")); r["unit"] = ""  # old parser put Qty SO in `unit`
+                    rs.append(r)
+                items = stk.get(co + "_full") or stk.get(co, [])
+                lost += make_lost(rs, co, stock_index(items), prices, names, bool(stk.get(co + "_full")))
+            dl["lost"] = lost; dl["lost_complete"] = full; n += 1
+    DATA_JS.write_text("const RAW = " + json.dumps(raw, ensure_ascii=False, separators=(",", ":")) + ";", encoding="utf-8")
+    print(f"backfilled {n} days")
+
 def main():
     print("="*60)
     print("MKU & MKS Dashboard Pipeline (Multi-Day)")
@@ -833,6 +915,7 @@ def main():
             m["stock_by_date"][date_str] = stk
 
             dl = compress_del(del_mku_rows, del_mks_rows)
+            dl["lost"] = day_lost(raw, so_rows, del_mku_rows, del_mks_rows, mku_stock, mks_stock)
             dl["mku_full"] = del_mku_rows
             dl["mks_full"] = del_mks_rows
             m["delivery_by_date"][date_str] = dl
@@ -843,7 +926,9 @@ def main():
         else:
             # Historical date: compress only
             m["stock_by_date"][date_str] = compress_stock(mku_stock, mks_stock)
-            m["delivery_by_date"][date_str] = compress_del(del_mku_rows, del_mks_rows)
+            dl = compress_del(del_mku_rows, del_mks_rows)
+            dl["lost"] = day_lost(raw, so_rows, del_mku_rows, del_mks_rows, mku_stock, mks_stock)
+            m["delivery_by_date"][date_str] = dl
 
         if date_str not in m["dates"]:
             m["dates"] = sorted(m["dates"] + [date_str])
@@ -920,4 +1005,4 @@ def main():
     print(f"\nPipeline complete. Latest: {raw['latest']} ✓")
 
 if __name__ == "__main__":
-    main()
+    backfill_lost() if "--backfill-lost" in sys.argv else main()

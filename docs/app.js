@@ -297,7 +297,7 @@ function setCompany(c){
   renderAll();
 }
 function switchTab(n){
-  const tabs=['target','so','delivery','reps','stock','alerts'];
+  const tabs=['target','so','delivery','reps','stock','lost'];
   document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',tabs[i]===n));
   document.querySelectorAll('.tc').forEach(c=>c.classList.remove('active'));
   document.getElementById('tc-'+n).classList.add('active');
@@ -308,7 +308,7 @@ function mobileTab(n){
   const btn=document.getElementById('mn-'+n);if(btn)btn.classList.add('active');
   window.scrollTo({top:0,behavior:'smooth'});
 }
-function renderAll(){buildDT();renderKPIs();renderTarget();renderSO();renderDel();renderReps();renderStock();renderAlerts();}
+function renderAll(){buildDT();renderKPIs();renderTarget();renderSO();renderDel();renderReps();renderStock();renderLost();}
 
 function renderKPIs(){
   const agg=getAggSummary();
@@ -341,25 +341,15 @@ function renderKPIs(){
   const dailyLbl=activeDate==='ALL'?'Latest day · '+fmtD(RAW.latest):fmtD(activeDate);
   // MKU/MKS rev from SO (company-aware)
   let mkuRev=0,mksRev=0;
-  let lostRev = 0; // Calculate Lost Revenue
-  
+  const _lost=getLost(); const lostRev=_lost.reduce((s,l)=>s+l.lost,0);
+  const _topWhy=Object.entries(_lost.reduce((m,l)=>(m[l.reason]=(m[l.reason]||0)+l.lost,m),{})).sort((x,y)=>y[1]-x[1])[0];
   if(activeDate===RAW.latest||activeDate==='ALL'){
     const divMapK={};RAW.so.forEach(r=>{divMapK[r.sales]=r.division;});
     Object.entries(agg.rep_rev).forEach(([k,v])=>{if(divMapK[k]==='MKU Bali')mkuRev+=v;else if(divMapK[k]==='MKS Bali')mksRev+=v;});
-    // Calculate Lost Revenue from latest SO data
-    RAW.so.forEach(r=>{
-      if((company==='ALL') || (company==='MKU' && r.division==='MKU Bali') || (company==='MKS' && r.division==='MKS Bali')){
-        const sop = r.so_pcs||0; const fjp = r.fj_pcs||0;
-        if(fjp>0 && sop>fjp){
-           lostRev += (r.revenue/fjp)*(sop-fjp);
-        }
-      }
-    });
   } else {
     const s=getSummary(activeDate);mkuRev=s.mku_rev||0;mksRev=s.mks_rev||0;
-    lostRev = company==='MKU'?s.mku_lost||0:company==='MKS'?s.mks_lost||0:s.lost_rev||0;
   }
-  
+
   const delPct = delStats.tot>0?Math.round((delStats.ful/delStats.tot)*100):0;
   const delColor = delPct<95 ? 'c-mku' : 'c-grn';
   const delTxtCol = delPct<95 ? 'mku' : 'grn';
@@ -373,7 +363,7 @@ function renderKPIs(){
 <div class="kpi-card c-mks"><div class="kpi-icon mks">🏢</div><div class="kpi-label">MKS Today</div><div class="kpi-value mks">${fmtRp(dailyMks)}</div>${prevD?growthArr(dailyMks,_dailyPrev.mks_rev||0):''}<div class="kpi-sub">MKS Bali</div></div>
 </div>
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px">
-<div class="kpi-card c-mku"><div class="kpi-icon mku">📉</div><div class="kpi-label">Lost Revenue</div><div class="kpi-value mku">${fmtRp(lostRev)}</div><div class="kpi-sub">Fulfillment gap</div></div>
+<div class="kpi-card c-mku" style="cursor:pointer" onclick="switchTab('lost')"><div class="kpi-icon mku">📉</div><div class="kpi-label">Lost sales</div><div class="kpi-value mku">${fmtRp(lostRev)}</div><div class="kpi-sub">${_topWhy?pct(_topWhy[1],lostRev)+'% '+LOST_WHY[_topWhy[0]].short+' · ':''}see why →</div></div>
 <div class="kpi-card ${delColor}"><div class="kpi-icon ${delTxtCol}">${delIcon}</div><div class="kpi-label">Fulfilment Success</div><div class="kpi-value ${delTxtCol}">${delPct}%</div><div class="kpi-sub">${delStats.ful} of ${delStats.tot} orders</div></div>
 <div class="kpi-card ${outCount+critCount>0?'c-mku':'c-grn'}"><div class="kpi-icon ${outCount+critCount>0?'mku':'grn'}">${outCount+critCount>0?'🔴':'✅'}</div><div class="kpi-label">Stock Alerts</div><div class="kpi-value ${outCount+critCount>0?'mku':''}">${outCount+critCount}</div><div class="kpi-sub">${outCount} out · ${critCount} low</div></div>
 <div class="kpi-card c-gray"><div class="kpi-icon gray">📦</div><div class="kpi-label">Active SKUs</div><div class="kpi-value">${stkSum?(stkSum.mku_total+stkSum.mks_total):stk.length}</div><div class="kpi-sub">Latest snapshot</div></div>
@@ -589,23 +579,19 @@ function renderDel(){
   if(_insightEl){
     if(stats.unf>0&&_worstArea){
       const _affected=new Set(del.filter(r=>r.ket==='UNFULFILLED').map(r=>r.customer)).size;
-      const _pmap=_buildPriceMap();
-      const _lostRev=del.filter(r=>r.ket==='UNFULFILLED').reduce((s,r)=>{
-        const price=_pmap[r.product]||0;
-        const qty=r.qty_bs||1;
-        return s+(price>0?price*qty:0);
-      },0);
-      _insightEl.innerHTML=`<div style="background:var(--mku-l);border:1px solid var(--mku);border-radius:10px;padding:10px 16px;margin-bottom:12px;font-size:.75rem;display:flex;gap:12px;align-items:center"><span style="font-size:1.2rem">⚠️</span><span><strong>${stats.unf} unfulfilled lines</strong> · ${_affected} customers affected · <strong>${fmtRp(_lostRev)}</strong> at risk · Worst area: <strong>${_worstArea[0]}</strong> (${_worstArea[1].t-_worstArea[1].ok} issues)</span></div>`;
+      const _lostRev=getLost().reduce((s,l)=>s+l.lost,0);
+      _insightEl.innerHTML=`<div style="background:var(--mku-l);border:1px solid var(--mku);border-radius:10px;padding:10px 16px;margin-bottom:12px;font-size:.75rem;display:flex;gap:12px;align-items:center"><span style="font-size:1.2rem">⚠️</span><span><strong>${stats.unf} unfulfilled lines</strong> · ${_affected} customers affected · <strong>${fmtRp(_lostRev)}</strong> lost · Worst area: <strong>${_worstArea[0]}</strong> (${_worstArea[1].t-_worstArea[1].ok} issues)</span></div>`;
     } else {
       _insightEl.innerHTML=`<div style="background:var(--grn-l);border:1px solid var(--grn);border-radius:10px;padding:10px 16px;margin-bottom:12px;font-size:.75rem;display:flex;gap:12px;align-items:center"><span style="font-size:1.2rem">✅</span><span><strong>All ${stats.tot} deliveries fulfilled.</strong> No issues today.</span></div>`;
     }
   }
 
+  const _dLost=getLost().reduce((s,l)=>s+l.lost,0);
   document.getElementById('del-kpis').innerHTML=`
     <div class="kpi-card c-grn"><div class="kpi-icon grn">✅</div><div class="kpi-label">Total Deliveries</div><div class="kpi-value">${stats.tot}</div><div class="kpi-sub">Dispatched</div></div>
     <div class="kpi-card c-grn"><div class="kpi-icon grn">📦</div><div class="kpi-label">Fulfilled</div><div class="kpi-value grn">${stats.ful}</div><div class="kpi-sub">${pct(stats.ful,stats.tot)}% rate</div></div>
     <div class="kpi-card ${stats.unf>0?'c-mku':'c-grn'}"><div class="kpi-icon ${stats.unf>0?'mku':'grn'}">🚫</div><div class="kpi-label">Unfulfilled</div><div class="kpi-value ${stats.unf>0?'mku':''}">${stats.unf}</div><div class="kpi-sub">Not delivered</div></div>
-    <div class="kpi-card ${(stats.lost_rev||0)>0?'c-mku':'c-gray'}"><div class="kpi-icon ${(stats.lost_rev||0)>0?'mku':'gray'}">💸</div><div class="kpi-label">Revenue at Risk</div><div class="kpi-value ${(stats.lost_rev||0)>0?'mku':''}" style="font-size:1rem">${fmtRp(stats.lost_rev||0)}</div><div class="kpi-sub">${stats.unf} unfulfilled</div></div>
+    <div class="kpi-card ${_dLost>0?'c-mku':'c-gray'}"><div class="kpi-icon ${_dLost>0?'mku':'gray'}">💸</div><div class="kpi-label">Lost sales</div><div class="kpi-value ${_dLost>0?'mku':''}" style="font-size:1rem">${fmtRp(_dLost)}</div><div class="kpi-sub">${stats.unf} unfulfilled</div></div>
     <div class="kpi-card c-gray"><div class="kpi-icon gray">🏢</div><div class="kpi-label">Areas Served</div><div class="kpi-value">${Object.keys(stats.by_area).length}</div><div class="kpi-sub">Unique areas</div></div>`;
 
   const aS=Object.entries(stats.by_area).sort((a,b)=>b[1].t-a[1].t);
@@ -718,17 +704,7 @@ function renderStock(f){
   const dl=activeDate==='ALL'?'Latest: '+fmtD(RAW.latest):fmtD(activeDate);
   
   const prodLostRev = {};
-  if (activeDate === RAW.latest || activeDate === 'ALL') {
-    RAW.so.forEach(r => {
-      const sop = r.so_pcs || 0; const fjp = r.fj_pcs || 0;
-      if (fjp > 0 && sop > fjp) {
-        const lr = (r.revenue / fjp) * (sop - fjp);
-        prodLostRev[r.product] = (prodLostRev[r.product] || 0) + lr;
-        const pn = getProdName(r.product);
-        if (pn !== r.product) prodLostRev[pn] = (prodLostRev[pn] || 0) + lr;
-      }
-    });
-  }
+  getLost().forEach(l => { [l.code, l.product].forEach(k => { if (k) prodLostRev[k] = (prodLostRev[k] || 0) + l.lost; }); });
   stk.forEach(s => {
     s.lostRev = prodLostRev[s.code||s.c] || prodLostRev[s.name||s.n] || 0;
     const sld = s.saldo||s.s||0;
@@ -784,110 +760,69 @@ function renderStock(f){
   }).join('')||'<p style="color:var(--txt3);padding:20px;font-size:.75rem">No items.</p>';
 }
 
-function renderAlerts(){
-  const stk=getStk();
-  const stkSum=getStkSummary();
-  const stats=getDelStats();
-  const isFullDay=isFull(activeDate);
-
-  const outI=stk.filter(s=>s.st==='out').sort((a,b)=>b.a-a.a);
-  const critI=stk.filter(s=>s.st==='critical').sort((a,b)=>a.bf-b.bf);
-  const lowI=stk.filter(s=>s.st==='low').sort((a,b)=>a.bf-b.bf);
-  const deadI=stk.filter(s=>((s.saldo||s.s||0)>10 && (s.avg3||s.a||0)<1)).sort((a,b)=>(b.saldo||b.s||0)-(a.saldo||a.s||0));
-
-  let outCnt=outI.length,critCnt=critI.length+lowI.length,deadCnt=deadI.length;
-  if(stkSum&&!isFullDay){outCnt=stkSum.mku_out+stkSum.mks_out;critCnt=stkSum.mku_crit+stkSum.mks_crit+stkSum.mku_low+stkSum.mks_low;}
-
-  const _totalAlerts=outCnt+critCnt+stats.unf+deadCnt;
-  document.getElementById('alerts-summary').innerHTML=`
-    <div style="background:${outCnt>0?'var(--mku-l)':'var(--grn-l)'};border:1px solid ${outCnt>0?'var(--mku)':'var(--grn)'};border-radius:12px;padding:16px;display:flex;align-items:center;gap:14px">
-      <div style="font-size:2rem">${outCnt>0?'🔴':'✅'}</div>
-      <div style="flex:1">
-        <div style="font-size:.6rem;font-weight:700;color:${outCnt>0?'var(--mku)':'var(--grn)'};text-transform:uppercase;letter-spacing:.05em">Out of Stock</div>
-        <div style="font-size:1.8rem;font-weight:800;line-height:1.1;color:${outCnt>0?'var(--mku)':'var(--grn)'}">${outCnt}</div>
-        <div style="font-size:.65rem;color:var(--txt3);margin-top:2px">${outCnt>0?'Action: reorder immediately':'All SKUs in stock'}</div>
-      </div>
-    </div>
-    <div style="background:${critCnt>0?'var(--org-l)':'var(--grn-l)'};border:1px solid ${critCnt>0?'var(--org)':'var(--grn)'};border-radius:12px;padding:16px;display:flex;align-items:center;gap:14px">
-      <div style="font-size:2rem">${critCnt>0?'⚠️':'✅'}</div>
-      <div style="flex:1">
-        <div style="font-size:.6rem;font-weight:700;color:${critCnt>0?'var(--org)':'var(--grn)'};text-transform:uppercase;letter-spacing:.05em">Critical / Low</div>
-        <div style="font-size:1.8rem;font-weight:800;line-height:1.1;color:${critCnt>0?'var(--org)':'var(--grn)'}">${critCnt}</div>
-        <div style="font-size:.65rem;color:var(--txt3);margin-top:2px">${critCnt>0?'Action: plan reorder this week':'Stock levels healthy'}</div>
-      </div>
-    </div>
-    <div style="background:${stats.unf>0?'var(--org-l)':'var(--grn-l)'};border:1px solid ${stats.unf>0?'var(--org)':'var(--grn)'};border-radius:12px;padding:16px;display:flex;align-items:center;gap:14px">
-      <div style="font-size:2rem">${stats.unf>0?'🚫':'✅'}</div>
-      <div style="flex:1">
-        <div style="font-size:.6rem;font-weight:700;color:${stats.unf>0?'var(--org)':'var(--grn)'};text-transform:uppercase;letter-spacing:.05em">Unfulfilled Orders</div>
-        <div style="font-size:1.8rem;font-weight:800;line-height:1.1;color:${stats.unf>0?'var(--org)':'var(--grn)'}">${stats.unf}</div>
-        <div style="font-size:.65rem;color:var(--txt3);margin-top:2px">${stats.unf>0?'Action: contact customers today':'All orders delivered'}</div>
-      </div>
-    </div>
-    <div style="background:${deadCnt>0?'var(--bg)':'var(--grn-l)'};border:1px solid ${deadCnt>0?'#94a3b8':'var(--grn)'};border-radius:12px;padding:16px;display:flex;align-items:center;gap:14px">
-      <div style="font-size:2rem">${deadCnt>0?'💀':'✅'}</div>
-      <div style="flex:1">
-        <div style="font-size:.6rem;font-weight:700;color:${deadCnt>0?'#475569':'var(--grn)'};text-transform:uppercase;letter-spacing:.05em">Dead Stock</div>
-        <div style="font-size:1.8rem;font-weight:800;line-height:1.1;color:${deadCnt>0?'#475569':'var(--grn)'}">${deadCnt}</div>
-        <div style="font-size:.65rem;color:var(--txt3);margin-top:2px">${deadCnt>0?'Action: Push or liquidate':'No dead inventory'}</div>
-      </div>
-    </div>`;
-
-  // Get unfulfilled delivery issues — read from correct nested path
-  const unfI=[];
-  const allDel = getDel();
+// ── Lost sales ── one formula: (ordered − shipped) × unit price, per delivery line (pipeline: make_lost)
+const LOST_WHY={
+  out:{short:'out of stock',label:'Out of stock',col:'var(--mku)',act:'Buy more, chase the supplier'},
+  short:{short:'short stock',label:'Not enough stock',col:'var(--org)',act:'Order larger quantities'},
+  avail:{short:'stock was OK',label:'Stock was available',col:'var(--pur)',act:'Check allocation, picking, delivery'},
+  unknown:{short:'unlisted item',label:'Not in stock list',col:'var(--txt3)',act:'Check the item code mapping'}};
+let lostReason='all';
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function getLost(){
+  const out=[];
   (activeDate==='ALL'?RAW.dates:[activeDate]).forEach(d=>{
-    const dRows = allDel.filter(r=>r.date===d);
-    dRows.filter(r=>r.ket==='UNFULFILLED').forEach(r=>unfI.push({...r,date:d}));
+    const dd=((RAW.months[d.slice(0,7)]||{}).delivery_by_date||{})[d];
+    ((dd&&dd.lost)||[]).forEach(l=>{if(company==='ALL'||l.co===company)out.push({...l,date:d});});
   });
+  return out;
+}
+function setLostReason(k){lostReason=lostReason===k?'all':k;renderLost();}
+function lostBars(id,rows){
+  const mx=rows.length?rows[0][1]:1;
+  document.getElementById(id).innerHTML=rows.length?rows.map(([k,v,n])=>`<div style="display:grid;grid-template-columns:minmax(0,1.7fr) 1fr 74px;gap:10px;align-items:center;padding:5px 0;font-size:.72rem"><span title="${esc(k)} · ${n} lines" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k)}</span><span style="height:6px;border-radius:3px;background:var(--bg)"><span style="display:block;height:100%;width:${Math.max(3,v/mx*100)}%;border-radius:3px;background:var(--mku)"></span></span><span style="font-weight:700;text-align:right">${fmtRp(v)}</span></div>`).join(''):'<div style="padding:14px 0;color:var(--txt3);font-size:.74rem">Nothing lost</div>';
+}
+function renderLost(){
+  const all=getLost(), total=all.reduce((s,l)=>s+l.lost,0);
+  const dates=activeDate==='ALL'?RAW.dates:[activeDate];
+  const sales=dates.reduce((s,d)=>{const x=getSummary(d)||{};return s+(company==='MKU'?x.mku_rev:company==='MKS'?x.mks_rev:x.rev||0)||0;},0);
+  // vs previous month, per day (months have different lengths)
+  const ck=(dates[0]||RAW.latest).slice(0,7), pk=Object.keys(RAW.months).sort().filter(k=>k<ck).pop();
+  let delta='';
+  if(pk){
+    const pm=RAW.months[pk],pd=pm.dates.length;
+    const pt=pm.dates.reduce((s,d)=>s+(((pm.delivery_by_date[d]||{}).lost||[]).filter(l=>company==='ALL'||l.co===company).reduce((a,l)=>a+l.lost,0)),0);
+    if(pt>0&&dates.length){const cur=total/dates.length,prev=pt/pd,ch=Math.round((cur/prev-1)*100);
+      delta=`<span style="font-weight:700;color:var(--${ch>0?'mku':'grn'})">${ch>0?'▲':'▼'} ${Math.abs(ch)}%</span> per day vs ${pm.label.split(' ')[0]} (${fmtRp(prev)}/day)`;}
+  }
+  const incompl=dates.filter(d=>((((RAW.months[d.slice(0,7)]||{}).delivery_by_date||{})[d]||{}).lost_complete)===false).length;
+  const noQty=all.filter(l=>l.short==null).length, noPrice=all.filter(l=>l.short&&!l.price).length;
+  const note=(incompl||noQty||noPrice)?`<div style="font-size:.66rem;color:var(--txt3);margin-top:8px">Treat earlier totals as a floor: ${incompl?incompl+' day(s) only recorded fully-missed lines (partial shipments weren\'t stored). ':''}${noQty?noQty+' line(s) have no quantity. ':''}${noPrice?noPrice+' line(s) have no known price.':''}</div>`:'';
+  document.getElementById('lost-head').innerHTML=`<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap">
+    <div><div class="kpi-label">Lost sales · ${activeDate==='ALL'?(RAW.months[ck]||{}).label||'':fmtD(activeDate)}</div><div class="kpi-value mku" style="font-size:2rem">${fmtRp(total)}</div></div>
+    <div style="font-size:.78rem;line-height:1.6;color:var(--txt2)"><strong>${sales>0?(total/sales*100).toFixed(1)+'%':'—'}</strong> of sales · <strong>${all.length}</strong> lines · <strong>${new Set(all.map(l=>l.customer)).size}</strong> customers<br>${delta}</div></div>${note}</div>`;
 
-  const secs=[
-    {id:'a-dead',ic:'💀',tt:'Dead Stock — Liquidation Candidates',cnt:deadI.length,cc:deadI.length?'gray':'grn',items:deadI.length?deadI.map(s=>`
-      <div style="display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bg);gap:10px">
-        <div style="width:8px;height:8px;border-radius:50%;background:#94a3b8;flex-shrink:0"></div>
-        <div style="flex:1;min-width:0">
-          <div style="font-size:.7rem;font-weight:600">${s.name||s.n} <span style="color:var(--txt3);font-weight:400;margin-left:4px">${s.code||s.c}</span></div>
-          <div style="font-size:.65rem;color:var(--txt2);margin-top:2px">Stock: ${s.saldo||s.s} ${s.unit||s.u} | 3-Mo Avg: ${s.avg3||s.a}</div>
-        </div>
-      </div>`):[]},
-    {id:'a-out',ic:'🔴',tt:'Out of Stock — Reorder Immediately',cnt:outI.length,cc:outI.length?'red':'grn',items:outI.length?outI.map(s=>`
-      <div style="display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bg);gap:10px">
-        <div style="width:8px;height:8px;border-radius:50%;background:var(--mku);flex-shrink:0"></div>
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:600;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.name||''}</div>
-          <div style="font-size:.62rem;color:var(--txt3)">${s.code||''} · avg ${((s.avg3m||0)).toFixed(0)} ${s.unit||''}/mo</div>
-        </div>
-        <span style="font-size:.6rem;font-weight:700;background:var(--mku-l);color:var(--mku);padding:2px 7px;border-radius:4px;flex-shrink:0">${s.co}</span>
-      </div>`):['<div style="padding:12px;color:var(--grn);font-size:.74rem;text-align:center">✅ No out-of-stock items</div>']},
-    {id:'a-crit',ic:'🚨',tt:'Critical — Less Than 3 Days Left',cnt:critI.length,cc:critI.length?'red':'grn',items:critI.length?critI.map(s=>`
-      <div style="display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bg);gap:10px">
-        <div style="width:8px;height:8px;border-radius:50%;background:var(--mku);flex-shrink:0"></div>
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:600;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.name||''}</div>
-          <div style="font-size:.62rem;color:var(--mku);font-weight:600">${fmtQ(s.saldo||0)} ${s.unit||''} left · ${(s.buf||0)>0?(s.buf||0).toFixed(1)+' days':'<1 day'}</div>
-        </div>
-        <span style="font-size:.6rem;font-weight:700;background:var(--mku-l);color:var(--mku);padding:2px 7px;border-radius:4px;flex-shrink:0">${s.co}</span>
-      </div>`):['<div style="padding:12px;color:var(--grn);font-size:.74rem;text-align:center">✅ No critical items</div>']},
-    {id:'a-low',ic:'⚠️',tt:'Low Stock — 3 to 7 Days Left',cnt:lowI.length,cc:lowI.length?'org':'grn',items:lowI.length?lowI.map(s=>`
-      <div style="display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bg);gap:10px">
-        <div style="width:8px;height:8px;border-radius:50%;background:var(--org);flex-shrink:0"></div>
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:600;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.name||''}</div>
-          <div style="font-size:.62rem;color:var(--org);font-weight:600">${fmtQ(s.saldo||0)} ${s.unit||''} left · ${(s.buf||0).toFixed(1)} days</div>
-        </div>
-        <span style="font-size:.6rem;font-weight:700;background:var(--org-l);color:var(--org);padding:2px 7px;border-radius:4px;flex-shrink:0">${s.co}</span>
-      </div>`):['<div style="padding:12px;color:var(--grn);font-size:.74rem;text-align:center">✅ No low-stock items</div>']},
-    {id:'a-unf',ic:'🚫',tt:'Unfulfilled Deliveries — Contact Customers',cnt:unfI.length,cc:unfI.length?'red':'grn',items:unfI.length?unfI.map(r=>`
-      <div style="display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bg);gap:10px">
-        <div style="width:8px;height:8px;border-radius:50%;background:var(--mku);flex-shrink:0"></div>
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:600;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.customer||'—'}</div>
-          <div style="font-size:.62rem;color:var(--txt3)">${getProdName(r.product)} · <span style="color:var(--mku);font-weight:700">not sent</span> · ${r.sales||'—'}</div>
-        </div>
-        <span style="font-size:.6rem;font-weight:700;background:${(r.co||'')=='MKU'?'var(--mku-l)':'var(--mks-l)'};color:${(r.co||'')=='MKU'?'var(--mku)':'var(--mks)'};padding:2px 7px;border-radius:4px;flex-shrink:0">${r.co||'—'}</span>
-      </div>`):['<div style="padding:12px;color:var(--grn);font-size:.74rem;text-align:center">✅ All orders delivered</div>']},
-  ];
-  document.getElementById('alerts-accordions').innerHTML=secs.map(s=>`<div class="accord" id="${s.id}"><div class="accord-hdr" onclick="tog('${s.id}')"><div class="accord-icon">${s.ic}</div><div class="accord-title">${s.tt}</div><span class="accord-count ${s.cc}">${s.cnt}</span><div class="accord-chev">▼</div></div><div class="accord-body"><div class="accord-inner">${s.items.join('')}</div></div></div>`).join('');
+  const byWhy={};all.forEach(l=>{const w=byWhy[l.reason]||(byWhy[l.reason]={rp:0,n:0});w.rp+=l.lost;w.n++;});
+  document.getElementById('lost-why').innerHTML=Object.keys(LOST_WHY).filter(k=>byWhy[k]).map(k=>{const w=byWhy[k],c=LOST_WHY[k],on=lostReason===k;
+    return `<div onclick="setLostReason('${k}')" style="cursor:pointer;padding:10px 12px;margin-bottom:8px;border-radius:10px;border:1px solid ${on?c.col:'var(--border)'};background:${on?'var(--bg)':'var(--white)'}">
+      <div style="display:flex;justify-content:space-between;gap:10px;font-size:.76rem"><span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c.col};margin-right:7px"></span><strong>${c.label}</strong></span><span><strong>${fmtRp(w.rp)}</strong> · ${pct(w.rp,total)}% · ${w.n} lines</span></div>
+      <div style="height:5px;border-radius:3px;background:var(--bg);margin:7px 0 5px"><div style="height:100%;width:${pct(w.rp,total)}%;border-radius:3px;background:${c.col}"></div></div>
+      <div style="font-size:.65rem;color:var(--txt3)">${c.act}</div></div>`;}).join('')||'<div style="padding:14px 0;color:var(--txt3);font-size:.74rem">No lost lines in this period</div>';
+
+  if(charts.lost)charts.lost.destroy();
+  charts.lost=new Chart(document.getElementById('ch-lost'),{type:'bar',
+    data:{labels:dates.map(fmtD),datasets:Object.keys(LOST_WHY).map(k=>({label:LOST_WHY[k].label,backgroundColor:getComputedStyle(document.documentElement).getPropertyValue(LOST_WHY[k].col.slice(4,-1)).trim()||'#999',
+      data:dates.map(d=>all.filter(l=>l.date===d&&l.reason===k).reduce((s,l)=>s+l.lost,0)/1e6),borderRadius:2}))},
+    options:{responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>v+'M'}}},
+      plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}},tooltip:{callbacks:{label:c=>c.dataset.label+': Rp '+c.parsed.y.toFixed(1)+'M'}}}}});
+
+  const L=lostReason==='all'?all:all.filter(l=>l.reason===lostReason);
+  const grp=f=>{const m={};L.forEach(l=>{const k=f(l)||'—',g=m[k]||(m[k]=[k,0,0]);g[1]+=l.lost;g[2]++;});return Object.values(m).sort((a,b)=>b[1]-a[1]).slice(0,8);};
+  lostBars('lost-prod',grp(l=>l.product));lostBars('lost-area',grp(l=>l.area.replace(/\s+/g,' ')));
+  lostBars('lost-rep',grp(l=>l.sales));lostBars('lost-cust',grp(l=>l.customer));
+
+  const rows=[...L].sort((a,b)=>b.lost-a.lost||b.date.localeCompare(a.date));
+  document.getElementById('lost-count').textContent=(lostReason==='all'?'':LOST_WHY[lostReason].label+' · ')+rows.length+' lines'+(rows.length>300?' (top 300)':'');
+  document.getElementById('tbl-lost').innerHTML=`<thead><tr><th>Date</th><th>Co</th><th>Customer</th><th>Product</th><th class="num">Ordered</th><th class="num">Shipped</th><th class="num">Lost</th><th>Why</th></tr></thead><tbody>${rows.slice(0,300).map(l=>`<tr><td>${fmtD(l.date)}</td><td>${l.co}</td><td style="font-weight:600">${esc(l.customer)}</td><td>${esc(l.product)}</td><td class="num">${l.qty_so==null?'—':fmtQ(l.qty_so)} ${esc(l.unit)}</td><td class="num">${fmtQ(l.qty_bs)}</td><td class="num" style="font-weight:700;color:var(--mku)">${l.lost?fmtRp(l.lost):'—'}</td><td><span style="color:${LOST_WHY[l.reason].col};font-weight:600">${LOST_WHY[l.reason].short}</span></td></tr>`).join('')||'<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--txt3)">Nothing lost</td></tr>'}</tbody>`;
 }
 
 function tog(id){document.getElementById(id).classList.toggle('open');}

@@ -57,7 +57,7 @@
     <button class="mnav" id="mn-delivery" onclick="mobileTab('delivery')"><div class="mnav-icon">🚚</div><div class="mnav-lbl">Delivery</div></button>
     <button class="mnav" id="mn-reps" onclick="mobileTab('reps')"><div class="mnav-icon">👥</div><div class="mnav-lbl">Reps</div></button>
     <button class="mnav" id="mn-stock" onclick="mobileTab('stock')"><div class="mnav-icon">🏭</div><div class="mnav-lbl">Stock</div></button>
-    <button class="mnav" id="mn-alerts" onclick="mobileTab('alerts')"><div class="mnav-icon">🔔</div><div class="mnav-lbl">Alerts</div></button>
+    <button class="mnav" id="mn-lost" onclick="mobileTab('lost')"><div class="mnav-icon">📉</div><div class="mnav-lbl">Lost</div></button>
     <button class="mnav" id="mn-biz" onclick="mobileTabBiz()"><div class="mnav-icon">📊</div><div class="mnav-lbl">Business</div></button>
   </div>
 </div>
@@ -70,7 +70,7 @@
     <button class="tab" onclick="switchTab('delivery')">🚚 Delivery</button>
     <button class="tab" onclick="switchTab('reps')">👥 Sales Reps</button>
     <button class="tab" onclick="switchTab('stock')">🏭 Stock</button>
-    <button class="tab" onclick="switchTab('alerts')">🔔 Alerts</button>
+    <button class="tab" onclick="switchTab('lost')">📉 Lost Sales</button>
     <button class="tab" onclick="switchTabBiz()">📊 Business</button>
   </div>
 
@@ -132,10 +132,22 @@
     <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">🏭</div>Stock Levels</div><div class="pills" id="stk-pills"></div></div><div class="sg" id="sg"></div></div>
   </div>
 
-  <!-- ALERTS TAB -->
-  <div class="tc" id="tc-alerts">
-    <div id="alerts-summary" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px"></div>
-    <div id="alerts-accordions"></div>
+  <!-- LOST SALES TAB -->
+  <div class="tc" id="tc-lost">
+    <div id="lost-head"></div>
+    <div class="g2">
+      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">🔎</div>Why it was lost</div><span class="card-sub">Click a reason to filter the list</span></div><div id="lost-why"></div></div>
+      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci mks">📅</div>Lost per day</div></div><div class="chart-wrap"><canvas id="ch-lost"></canvas></div></div>
+    </div>
+    <div class="g2">
+      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci grn">📦</div>Products</div></div><div id="lost-prod"></div></div>
+      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">📍</div>Areas</div></div><div id="lost-area"></div></div>
+    </div>
+    <div class="g2">
+      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci pur">👥</div>Sales reps</div></div><div id="lost-rep"></div></div>
+      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci mku">🏢</div>Customers</div></div><div id="lost-cust"></div></div>
+    </div>
+    <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci mku">🧾</div>Lost lines</div><span class="card-sub" id="lost-count"></span></div><div class="tbl-wrap" style="max-height:420px;overflow-y:auto"><table class="tbl" id="tbl-lost"></table></div></div>
   </div>
 
   <!-- BUSINESS TAB -->
