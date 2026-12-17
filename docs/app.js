@@ -254,21 +254,12 @@ function _buildPriceMap(){
 
 function getStk(){
   const date=activeDate==='ALL'?RAW.latest:activeDate;
-  const mk=date.slice(0,7);
-  const mo=RAW.months[mk]||{};
-  const sbd=mo.stock_by_date||RAW.stock_by_date||{};
-  const sd=sbd[date];if(!sd)return[];
-  if(isLatest(date)){
-    const mku=sd.MKU_full||sd.MKU||sd.mku||[];
-    const mks=sd.MKS_full||sd.MKS||sd.mks||[];
-    if(company==='MKU')return mku.map(s=>({...s,co:'MKU'}));
-    if(company==='MKS')return mks.map(s=>({...s,co:'MKS'}));
-    return[...mku.map(s=>({...s,co:'MKU'})),...mks.map(s=>({...s,co:'MKS'}))];
-  }
-  const mku=sd.MKU||[];const mks=sd.MKS||[];
-  if(company==='MKU')return mku.map(s=>({...s,co:'MKU'}));
-  if(company==='MKS')return mks.map(s=>({...s,co:'MKS'}));
-  return[...mku.map(s=>({...s,co:'MKU'})),...mks.map(s=>({...s,co:'MKS'}))];
+  const sd=(((RAW.months[date.slice(0,7)]||{}).stock_by_date)||RAW.stock_by_date||{})[date];if(!sd)return[];
+  const full=isLatest(date);
+  // 'out' with no sales in the last 3 months is a catalogue leftover ('idle'), not lost-sales risk
+  const T=(l,co)=>(l||[]).map(s=>({...s,co,st:s.st==='out'&&!(s.avg3m>0)?'idle':s.st}));
+  const mku=T(full?sd.MKU_full||sd.MKU:sd.MKU,'MKU'), mks=T(full?sd.MKS_full||sd.MKS:sd.MKS,'MKS');
+  return company==='MKU'?mku:company==='MKS'?mks:[...mku,...mks];
 }
 
 function getStkSummary(){
@@ -316,7 +307,7 @@ function renderKPIs(){
   const stk=getStk();
   const stkSum=getStkSummary();
   const outCount=stk.filter(s=>s.st==='out').length;
-  const critCount=stk.filter(s=>s.st==='critical'||s.st==='low').length;
+  const critCount=stk.filter(s=>s.st==='critical'||s.st==='low').length; // out already excludes unsold items (see getStk)
   const dateLabel=activeDate==='ALL'?(RAW.dates.length+' days'):fmtD(activeDate);
   const allDates=RAW.dates||[];
   const curIdx=activeDate==='ALL'?allDates.length-1:allDates.indexOf(activeDate);
@@ -708,32 +699,22 @@ function renderStock(f){
   stk.forEach(s => {
     s.lostRev = prodLostRev[s.code||s.c] || prodLostRev[s.name||s.n] || 0;
     const sld = s.saldo||s.s||0;
-    const a3 = s.avg3||s.a||0;
-    if (sld > 10 && a3 < 1) s.st = 'dead';
+    const a3 = s.avg3m||s.avg3||s.a||0;
+    if (s.st === 'ok' && sld > 10 && a3 < 1) s.st = 'dead';
   });
 
-  let totalSKU=stk.length,outCnt=0,critCnt=0,lowCnt=0,deadCnt=0;
-  if(stkSum&&!isFullDay){
-    totalSKU=stkSum.mku_total+stkSum.mks_total;
-    outCnt=stkSum.mku_out+stkSum.mks_out;
-    critCnt=stkSum.mku_crit+stkSum.mks_crit;
-    lowCnt=stkSum.mku_low+stkSum.mks_low;
-  } else {
-    outCnt=stk.filter(s=>s.st==='out').length;
-    critCnt=stk.filter(s=>s.st==='critical').length;
-    lowCnt=stk.filter(s=>s.st==='low').length;
-    deadCnt=stk.filter(s=>s.st==='dead').length;
-    totalSKU=stk.length;
-  }
+  const cnt=k=>stk.filter(s=>s.st===k).length;
+  const totalSKU=(stkSum&&!isFullDay)?stkSum.mku_total+stkSum.mks_total:stk.length;
+  const outCnt=cnt('out'),critCnt=cnt('critical'),lowCnt=cnt('low'),deadCnt=cnt('dead'),idleCnt=cnt('idle');
 
   document.getElementById('stk-kpis').innerHTML=`
     <div class="kpi-card c-gray"><div class="kpi-icon gray">📦</div><div class="kpi-label">Active SKUs</div><div class="kpi-value">${totalSKU}</div><div class="kpi-sub">${dl}</div></div>
-    <div class="kpi-card c-mku"><div class="kpi-icon mku">🔴</div><div class="kpi-label">Out of Stock</div><div class="kpi-value mku">${outCnt}</div><div class="kpi-sub">Zero inventory</div></div>
+    <div class="kpi-card c-mku"><div class="kpi-icon mku">🔴</div><div class="kpi-label">Out of Stock</div><div class="kpi-value mku">${outCnt}</div><div class="kpi-sub">Selling items at zero · +${idleCnt} unsold 3 mo.</div></div>
     <div class="kpi-card c-org"><div class="kpi-icon org">⚠️</div><div class="kpi-label">Critical &lt;3 days</div><div class="kpi-value org">${critCnt}</div><div class="kpi-sub">Urgent reorder</div></div>
     <div class="kpi-card c-gray"><div class="kpi-icon gray">💀</div><div class="kpi-label">Dead Stock</div><div class="kpi-value gray">${deadCnt}</div><div class="kpi-sub">High stock, low sales</div></div>`;
 
-  const okCnt=totalSKU-outCnt-critCnt-lowCnt-deadCnt;
-  document.getElementById('stk-pills').innerHTML=[{f:'all',l:'All'},{f:'out',l:'🔴 Out ('+outCnt+')'},{f:'critical',l:'Critical ('+critCnt+')'},{f:'low',l:'Low ('+lowCnt+')'},{f:'dead',l:'💀 Dead ('+deadCnt+')'},{f:'ok',l:'OK ('+okCnt+')'}].map(({f:fl,l})=>`<button class="pill ${stockFilter===fl?'act':''}" onclick="renderStock('${fl}')">${l}</button>`).join('');
+  const okCnt=totalSKU-outCnt-critCnt-lowCnt-deadCnt-idleCnt;
+  document.getElementById('stk-pills').innerHTML=[{f:'all',l:'All'},{f:'out',l:'🔴 Out ('+outCnt+')'},{f:'critical',l:'Critical ('+critCnt+')'},{f:'low',l:'Low ('+lowCnt+')'},{f:'dead',l:'💀 Dead ('+deadCnt+')'},{f:'idle',l:'Unsold 3 mo. ('+idleCnt+')'},{f:'ok',l:'OK ('+okCnt+')'}].map(({f:fl,l})=>`<button class="pill ${stockFilter===fl?'act':''}" onclick="renderStock('${fl}')">${l}</button>`).join('');
 
   if(!isFullDay&&stk.length===0&&stockFilter==='ok'){
     document.getElementById('sg').innerHTML=`<p style="color:var(--txt3);padding:20px;font-size:.75rem;grid-column:1/-1">✅ All items OK for this day — no alerts recorded.</p>`;
@@ -745,11 +726,11 @@ function renderStock(f){
   }
 
   let filtered=stk;
-  if(stockFilter!=='all')filtered=stk.filter(s=>s.st===stockFilter);
+  filtered=stockFilter==='all'?stk.filter(s=>s.st!=='idle'):stk.filter(s=>s.st===stockFilter);
   // sort by lost revenue first, then state
   filtered.sort((a,b)=>{
     if(b.lostRev !== a.lostRev) return b.lostRev - a.lostRev;
-    const m = {'out':0,'critical':1,'low':2,'ok':3,'dead':4};
+    const m = {'out':0,'critical':1,'low':2,'ok':3,'dead':4,'idle':5};
     return m[a.st]-m[b.st];
   });
   
@@ -780,6 +761,24 @@ function setLostReason(k){lostReason=lostReason===k?'all':k;renderLost();}
 function lostBars(id,rows){
   const mx=rows.length?rows[0][1]:1;
   document.getElementById(id).innerHTML=rows.length?rows.map(([k,v,n])=>`<div style="display:grid;grid-template-columns:minmax(0,1.7fr) 1fr 74px;gap:10px;align-items:center;padding:5px 0;font-size:.72rem"><span title="${esc(k)} · ${n} lines" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k)}</span><span style="height:6px;border-radius:3px;background:var(--bg)"><span style="display:block;height:100%;width:${Math.max(3,v/mx*100)}%;border-radius:3px;background:var(--mku)"></span></span><span style="font-weight:700;text-align:right">${fmtRp(v)}</span></div>`).join(''):'<div style="padding:14px 0;color:var(--txt3);font-size:.74rem">Nothing lost</div>';
+}
+// Items that keep running out: days at zero stock (stock snapshots) vs the orders lost while out/short
+function renderRepeatOut(all,dates){
+  const sbd=d=>((RAW.months[d.slice(0,7)]||{}).stock_by_date||{})[d]||{};
+  const outDays={};
+  dates.forEach(d=>{const sd=sbd(d);['MKU','MKS'].forEach(co=>{if(company!=='ALL'&&company!==co)return;
+    (sd[co]||[]).forEach(s=>{if(s.st==='out')(outDays[s.code]=outDays[s.code]||new Set()).add(d);});});});
+  const now=(((RAW.months[RAW.latest.slice(0,7)]||{}).stock_by_date||{})[RAW.latest]||{});
+  const byName={};['MKU_full','MKS_full'].forEach(k=>(now[k]||[]).forEach(s=>{byName[s.name.toLowerCase()]=s.code;}));
+  const g={};
+  all.filter(l=>l.reason==='out'||l.reason==='short').forEach(l=>{const cd=l.code||byName[l.product.toLowerCase()]||'',k=cd||l.product,x=g[k]||(g[k]={name:l.product,code:cd,rp:0,n:0,cust:new Set(),days:new Set()});
+    x.rp+=l.lost;x.n++;x.cust.add(l.customer);x.days.add(l.date);});
+  const cur={};['MKU_full','MKS_full'].forEach(k=>(now[k]||[]).forEach(s=>{const c=cur[s.code]=cur[s.code]||{saldo:0,st:s.st};c.saldo+=s.saldo;if(s.st==='out'||c.st==='ok')c.st=s.st;}));
+  const rows=Object.values(g).map(x=>({...x,out:(outDays[x.code]||x.days).size})).filter(x=>x.out>=2||x.days.size>=2).sort((a,b)=>b.rp-a.rp).slice(0,12);
+  document.getElementById('repeat-sub').textContent='out on 2+ days · of '+dates.length+' days';
+  document.getElementById('tbl-repeat').innerHTML=`<thead><tr><th>Product</th><th class="num">Days out</th><th class="num">Lost orders</th><th class="num">Customers</th><th class="num">Lost</th><th>Now</th></tr></thead><tbody>${rows.map(x=>{
+    const c=cur[x.code],nw=!c?'—':c.st==='out'?'<span style="color:var(--mku);font-weight:700">Still out</span>':c.st==='critical'||c.st==='low'?'<span style="color:var(--org);font-weight:700">Low · '+fmtQ(c.saldo)+'</span>':'<span style="color:var(--grn);font-weight:600">In stock · '+fmtQ(c.saldo)+'</span>';
+    return `<tr><td style="font-weight:600">${esc(x.name)}</td><td class="num"><strong>${x.out}</strong> / ${dates.length}</td><td class="num">${x.n}</td><td class="num">${x.cust.size}</td><td class="num" style="font-weight:700;color:var(--mku)">${x.rp?fmtRp(x.rp):'—'}</td><td>${nw}</td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--txt3)">No item ran out repeatedly</td></tr>'}</tbody>`;
 }
 function renderLost(){
   const all=getLost(), total=all.reduce((s,l)=>s+l.lost,0);
@@ -815,6 +814,7 @@ function renderLost(){
     options:{responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>v+'M'}}},
       plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}},tooltip:{callbacks:{label:c=>c.dataset.label+': Rp '+c.parsed.y.toFixed(1)+'M'}}}}});
 
+  renderRepeatOut(all,dates);
   const L=lostReason==='all'?all:all.filter(l=>l.reason===lostReason);
   const grp=f=>{const m={};L.forEach(l=>{const k=f(l)||'—',g=m[k]||(m[k]=[k,0,0]);g[1]+=l.lost;g[2]++;});return Object.values(m).sort((a,b)=>b[1]-a[1]).slice(0,8);};
   lostBars('lost-prod',grp(l=>l.product));lostBars('lost-area',grp(l=>l.area.replace(/\s+/g,' ')));
