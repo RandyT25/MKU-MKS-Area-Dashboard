@@ -21,9 +21,9 @@ const fmtQ=n=>{const r=Math.round(n*100)/100;return r%1===0?r.toFixed(0):r.toFix
 const pct=(a,t)=>t>0?Math.round(a/t*100):0;
 const fmtD=d=>{const[,m,dy]=d.split('-');return parseInt(dy)+' '+['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(m)];};
 const isLatest=d=>d===RAW.latest;
-const growthArr=(cur,prev)=>{if(!prev||prev===0)return'';const g=((cur-prev)/prev*100).toFixed(1);return parseFloat(g)>=0?'<span style="font-size:0.75rem;font-weight:700;color:var(--grn)">&#8593; '+g+'%</span>':'<span style="font-size:0.75rem;font-weight:700;color:var(--bad)">&#8595; '+Math.abs(g)+'%</span>';};
+const growthArr=(cur,prev)=>{if(!prev||prev===0)return'';const g=((cur-prev)/prev*100).toFixed(1);return parseFloat(g)>=0?'<span style="font-size:.6rem;font-weight:700;color:var(--grn)">&#8593; '+g+'%</span>':'<span style="font-size:.6rem;font-weight:700;color:var(--bad)">&#8595; '+Math.abs(g)+'%</span>';};
 const isFull=d=>d==='ALL'?true:isLatest(d);
-const COPTS={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8a93b0',font:{family:'Plus Jakarta Sans',size:12},boxWidth:10,padding:14}}},scales:{x:{ticks:{color:'#8a93b0',font:{family:'Plus Jakarta Sans',size:12}},grid:{color:'#f0f2f7'},border:{display:false}},y:{ticks:{color:'#8a93b0',font:{family:'Plus Jakarta Sans',size:12}},grid:{color:'#f0f2f7'},border:{display:false}}}};
+const COPTS={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#8a93b0',font:{family:'Plus Jakarta Sans',size:11},boxWidth:10,padding:14}}},scales:{x:{ticks:{color:'#8a93b0',font:{family:'Plus Jakarta Sans',size:10}},grid:{color:'#f0f2f7'},border:{display:false}},y:{ticks:{color:'#8a93b0',font:{family:'Plus Jakarta Sans',size:10}},grid:{color:'#f0f2f7'},border:{display:false}}}};
 
 const PROD_NAMES={};
 function initProdNames(){
@@ -65,20 +65,20 @@ function buildDT(){
   for(let i=0;i<allDates.length;i++){
     const d=allDates[i];
     const label=d==='ALL'?'All Days':fmtD(d)+(isLatest(d)?' ★':'');
-    items.push(`<button class="date-dd-item ${activeDate===d?'active':''}" onclick="setDate('${d}')" style="font-size:0.75rem;padding:6px 12px">${label}</button>`);
+    items.push(`<button class="date-dd-item ${activeDate===d?'active':''}" onclick="setDate('${d}')" style="font-size:.65rem;padding:6px 12px">${label}</button>`);
     // Insert off-day markers between this date and the next data date
     if(d!=='ALL'&&allDates[i+1]&&allDates[i+1]!=='ALL'){
       const cur=new Date(d+'T00:00:00'),nxt=new Date(allDates[i+1]+'T00:00:00');
       for(let t=new Date(cur);t<nxt;t.setDate(t.getDate()+1)){
         const ds=t.toISOString().slice(0,10);
         if(ds!==d&&offSet.has(ds))
-          items.push(`<div style="font-size:0.75rem;color:var(--txt3);padding:4px 12px;display:flex;align-items:center;gap:5px">📅 <span>${fmtD(ds)}</span><span style="background:#f1f5f9;border-radius:4px;padding:1px 5px;font-size:0.75rem;font-weight:700;color:#64748b">OFF</span></div>`);
+          items.push(`<div style="font-size:.6rem;color:var(--txt3);padding:4px 12px;display:flex;align-items:center;gap:5px">📅 <span>${fmtD(ds)}</span><span style="background:#f1f5f9;border-radius:4px;padding:1px 5px;font-size:.55rem;font-weight:700;color:#64748b">OFF</span></div>`);
       }
     }
   }
   // Off days after the last data date
   (RAW.off_days||[]).filter(d=>d>RAW.dates[RAW.dates.length-1]).forEach(d=>{
-    items.push(`<div style="font-size:0.75rem;color:var(--txt3);padding:4px 12px;display:flex;align-items:center;gap:5px">📅 <span>${fmtD(d)}</span><span style="background:#f1f5f9;border-radius:4px;padding:1px 5px;font-size:0.75rem;font-weight:700;color:#64748b">OFF</span></div>`);
+    items.push(`<div style="font-size:.6rem;color:var(--txt3);padding:4px 12px;display:flex;align-items:center;gap:5px">📅 <span>${fmtD(d)}</span><span style="background:#f1f5f9;border-radius:4px;padding:1px 5px;font-size:.55rem;font-weight:700;color:#64748b">OFF</span></div>`);
   });
   const items_str=items.join('');
   ['date-dd-menu','m-date-dd-menu'].forEach(id=>{
@@ -386,17 +386,17 @@ function renderTarget(){
   document.getElementById('tgt-cats').innerHTML=`
     <div style="display:grid;grid-template-columns:repeat(${cats.length+1},1fr);gap:12px">
       <div style="background:linear-gradient(135deg,#eff4ff,#dce8ff);border:1px solid #c7d8fc;border-radius:12px;padding:18px;border-top:3px solid var(--mks)">
-        <div style="font-size:0.75rem;font-weight:700;color:var(--mks);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">🎯 Grand Total</div>
+        <div style="font-size:.61rem;font-weight:700;color:var(--mks);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">🎯 Grand Total</div>
         <div style="font-size:2rem;font-weight:800;line-height:1;margin-bottom:4px">${tp}%</div>
-        <div style="font-size:0.8rem;color:var(--txt2);margin-bottom:10px">${fmtRp(tot_a)} / ${fmtRp(tot_t)}</div>
+        <div style="font-size:.7rem;color:var(--txt2);margin-bottom:10px">${fmtRp(tot_a)} / ${fmtRp(tot_t)}</div>
         <div class="pb"><div class="pb-fill" style="width:${Math.min(tp,100)}%;background:var(--mks)"></div></div>
       </div>
       ${cats.map(c=>{const t=T[c],p=pct(t.achievement,t.target),col=COL[c]||'#64748b';
         const bg=catBg[c]||'#f8fafc',bd=catBd[c]||'#e2e8f0';
         return`<div style="background:${bg};border:1px solid ${bd};border-radius:12px;padding:18px;border-top:3px solid ${col}">
-          <div style="font-size:0.75rem;font-weight:700;color:${col};text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">${ICO[c]||''} ${c}</div>
+          <div style="font-size:.61rem;font-weight:700;color:${col};text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">${ICO[c]||''} ${c}</div>
           <div style="font-size:2rem;font-weight:800;line-height:1;margin-bottom:4px">${p}%</div>
-          <div style="font-size:0.8rem;color:var(--txt2);margin-bottom:10px">${fmtRp(t.achievement)} / ${fmtRp(t.target)}</div>
+          <div style="font-size:.7rem;color:var(--txt2);margin-bottom:10px">${fmtRp(t.achievement)} / ${fmtRp(t.target)}</div>
           <div class="pb"><div class="pb-fill" style="width:${Math.min(p,100)}%;background:${col}"></div></div>
         </div>`;}).join('')}
     </div>`;
@@ -433,17 +433,17 @@ function renderTarget(){
   const _areaTot=a=>a.food_ach+a.bev_ach+(a.bakery_ach||0);
   const _areaTgt=a=>a.food_target+a.bev_target+(a.bakery_target||0);
   document.getElementById('tbl-area').innerHTML=`
-    <thead><tr><th>Area</th><th>Sales</th><th class="num">Food</th><th class="num">Bev</th><th class="num">Bakery</th><th class="num">Target Total</th><th class="num">Achieved</th><th>% <span style="font-weight:400;color:var(--txt3);font-size:0.75rem">(on track ≥${timePct}%)</span></th></tr></thead>
+    <thead><tr><th>Area</th><th>Sales</th><th class="num">Food</th><th class="num">Bev</th><th class="num">Bakery</th><th class="num">Target Total</th><th class="num">Achieved</th><th>% <span style="font-weight:400;color:var(--txt3);font-size:.58rem">(on track ≥${timePct}%)</span></th></tr></thead>
     <tbody>${areas.map(a=>{const p=a.pct,cls=badgeCls(p);
       const prevP=_prevAreaMap[a.area];
       const delta=prevP!=null?p-prevP:null;
-      const growthHtml=delta!=null&&delta!==0?`<span style="font-size:0.75rem;font-weight:700;color:${delta>0?'var(--grn)':'var(--bad)'};margin-left:4px">${delta>0?'↑':'↓'}${Math.abs(delta)}%</span>`:'';
+      const growthHtml=delta!=null&&delta!==0?`<span style="font-size:.6rem;font-weight:700;color:${delta>0?'var(--grn)':'var(--bad)'};margin-left:4px">${delta>0?'↑':'↓'}${Math.abs(delta)}%</span>`:'';
       const isNurisSanur=a.area.includes('NAUGHTY NURIS')&&a.area.includes('SANUR');
       const isNurisSeminyak=a.area.includes('NAUGHTY NURIS')&&a.area.includes('SEMINYAK');
       const rowCls=isNurisSanur?' class="tr-nuris-sanur"':isNurisSeminyak?' class="tr-nuris-seminyak"':'';
-      const salesBadge=isNurisSanur?`<span class="badge b-pur" style="font-size:0.75rem;letter-spacing:0">${a.sales}</span>`:
-                       isNurisSeminyak?`<span class="badge b-org" style="font-size:0.75rem;letter-spacing:0">${a.sales}</span>`:
-                       `<span style="color:var(--txt2);font-size:0.8rem">${a.sales}</span>`;
+      const salesBadge=isNurisSanur?`<span class="badge b-pur" style="font-size:.62rem;letter-spacing:0">${a.sales}</span>`:
+                       isNurisSeminyak?`<span class="badge b-org" style="font-size:.62rem;letter-spacing:0">${a.sales}</span>`:
+                       `<span style="color:var(--txt2);font-size:.68rem">${a.sales}</span>`;
       const areaHtml=isNurisSanur?`<span style="color:var(--pur);font-weight:700">🍖 ${a.area}</span>`:
                      isNurisSeminyak?`<span style="color:var(--org);font-weight:700">🍖 ${a.area}</span>`:
                      `<span style="font-weight:600">${a.area}</span>`;
@@ -459,13 +459,13 @@ function renderTarget(){
       <td class="num"><strong style="color:#d97706">${fmtRp(areas.reduce((s,a)=>s+(a.bakery_ach||0),0))}</strong></td>
       <td class="num">${fmtRp(areas.reduce((s,a)=>s+_areaTgt(a),0))}</td>
       <td class="num"><strong>${fmtRp(areas.reduce((s,a)=>s+_areaTot(a),0))}</strong></td>
-      <td>${(()=>{const tp2=pct(areas.reduce((s,a)=>s+_areaTot(a),0),areas.reduce((s,a)=>s+_areaTgt(a),0));const prevTotP=_prevDate?pct((_prevAreas.reduce((s,a)=>s+_areaTot(a),0)),(_prevAreas.reduce((s,a)=>s+_areaTgt(a),0))):null;const td=prevTotP!=null?tp2-prevTotP:null;const tarr=td!=null&&td!==0?`<span style="font-size:0.75rem;font-weight:700;color:${td>0?'var(--grn)':' var(--bad)'};margin-left:4px">${td>0?'↑':'↓'}${Math.abs(td)}%</span>`:'';return`<span class="badge ${badgeCls(tp2)}">${tp2}%</span>${tarr}`;})()}</td></tr></tfoot>`;
+      <td>${(()=>{const tp2=pct(areas.reduce((s,a)=>s+_areaTot(a),0),areas.reduce((s,a)=>s+_areaTgt(a),0));const prevTotP=_prevDate?pct((_prevAreas.reduce((s,a)=>s+_areaTot(a),0)),(_prevAreas.reduce((s,a)=>s+_areaTgt(a),0))):null;const td=prevTotP!=null?tp2-prevTotP:null;const tarr=td!=null&&td!==0?`<span style="font-size:.6rem;font-weight:700;color:${td>0?'var(--grn)':' var(--bad)'};margin-left:4px">${td>0?'↑':'↓'}${Math.abs(td)}%</span>`:'';return`<span class="badge ${badgeCls(tp2)}">${tp2}%</span>${tarr}`;})()}</td></tr></tfoot>`;
 
   document.getElementById('nestle-table').innerHTML=`
-    <thead><tr><th>Channel</th><th>Sales</th><th class="num">Target</th><th class="num">Achieved</th><th>% <span style="font-weight:400;color:var(--txt3);font-size:0.75rem">(on track ≥${timePct}%)</span></th></tr></thead>
-    <tbody>${(nestleA||[]).map((n,ni)=>{const p=pct(n.achievement,n.target),cls=badgeCls(p);const prevN=(_prevAreaMap&&_prevNestleArr)?_prevNestleArr[ni]:null;const prevNP=prevN?pct(prevN.achievement,prevN.target):null;const ndelta=prevNP!=null?p-prevNP:null;const narrow=ndelta!=null&&ndelta!==0?`<span style="font-size:0.75rem;font-weight:700;color:${ndelta>0?'var(--grn)':'var(--bad)'};margin-left:4px">${ndelta>0?'↑':'↓'}${Math.abs(ndelta)}%</span>`:'';return`<tr>
+    <thead><tr><th>Channel</th><th>Sales</th><th class="num">Target</th><th class="num">Achieved</th><th>% <span style="font-weight:400;color:var(--txt3);font-size:.58rem">(on track ≥${timePct}%)</span></th></tr></thead>
+    <tbody>${(nestleA||[]).map((n,ni)=>{const p=pct(n.achievement,n.target),cls=badgeCls(p);const prevN=(_prevAreaMap&&_prevNestleArr)?_prevNestleArr[ni]:null;const prevNP=prevN?pct(prevN.achievement,prevN.target):null;const ndelta=prevNP!=null?p-prevNP:null;const narrow=ndelta!=null&&ndelta!==0?`<span style="font-size:.6rem;font-weight:700;color:${ndelta>0?'var(--grn)':'var(--bad)'};margin-left:4px">${ndelta>0?'↑':'↓'}${Math.abs(ndelta)}%</span>`:'';return`<tr>
       <td style="font-weight:600">${n.area}</td>
-      <td style="color:var(--txt2);font-size:0.8rem">${n.sales||'—'}</td>
+      <td style="color:var(--txt2);font-size:.68rem">${n.sales||'—'}</td>
       <td class="num" style="color:var(--txt3)">${fmtRp(n.target)}</td>
       <td class="num" style="font-weight:700">${fmtRp(n.achievement)}</td>
       <td><span class="badge ${cls}">${p}%</span>${narrow}</td></tr>`;}).join('')}</tbody>
@@ -490,9 +490,9 @@ function renderTarget(){
         const isNurisSanur=r.area.includes('NAUGHTY NURIS')&&r.area.includes('SANUR');
         const isNurisSeminyak=r.area.includes('NAUGHTY NURIS')&&r.area.includes('SEMINYAK');
         const rowCls=isNurisSanur?' class="tr-nuris-sanur"':isNurisSeminyak?' class="tr-nuris-seminyak"':'';
-        const salesBadge=isNurisSanur?`<span class="badge b-pur" style="font-size:0.75rem;letter-spacing:0">${r.sales}</span>`:
-                         isNurisSeminyak?`<span class="badge b-org" style="font-size:0.75rem;letter-spacing:0">${r.sales}</span>`:
-                         `<span style="color:var(--txt2);font-size:0.8rem">${r.sales}</span>`;
+        const salesBadge=isNurisSanur?`<span class="badge b-pur" style="font-size:.62rem;letter-spacing:0">${r.sales}</span>`:
+                         isNurisSeminyak?`<span class="badge b-org" style="font-size:.62rem;letter-spacing:0">${r.sales}</span>`:
+                         `<span style="color:var(--txt2);font-size:.68rem">${r.sales}</span>`;
         const areaHtml=isNurisSanur?`<span style="color:var(--pur);font-weight:700">🍖 ${r.area}</span>`:
                        isNurisSeminyak?`<span style="color:var(--org);font-weight:700">🍖 ${r.area}</span>`:
                        `<span style="font-weight:600">${r.area}</span>`;
@@ -564,11 +564,11 @@ function renderSO(){
     ...(company!=='MKU'?[{label:'MKS',data:_md.map(d=>_dv(d,'mks_rev')),backgroundColor:_md.map(d=>`rgba(37,99,235,${_dim(d)})`),borderRadius:2}]:[])]},
     options:{responsive:true,maintainAspectRatio:false,onClick:(e,els)=>{if(els.length)setDate(_md[els[0].index]);},
       scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>v+'M'}}},
-      plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:12}}},tooltip:{callbacks:{label:c=>c.dataset.label+': Rp '+c.parsed.y.toFixed(1)+'M'}}}}});
+      plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}},tooltip:{callbacks:{label:c=>c.dataset.label+': Rp '+c.parsed.y.toFixed(1)+'M'}}}}});
 
   const pS=Object.entries(agg.prod_rev).sort((a,b)=>b[1]-a[1]).slice(0,10);
   if(charts.prod)charts.prod.destroy();
-  charts.prod=new Chart(document.getElementById('ch-prod'),{type:'bar',data:{labels:pS.map(([n])=>n.length>28?n.slice(0,27)+'…':n),datasets:[{data:pS.map(([,v])=>v),backgroundColor:'#6ee7b7',borderRadius:6}]},options:{indexAxis:'y',...COPTS,plugins:{legend:{display:false}},scales:{x:{...COPTS.scales.x,ticks:{...COPTS.scales.x.ticks,callback:v=>v>=1e6?(v/1e6).toFixed(0)+'M':v}},y:{...COPTS.scales.y,grid:{display:false},ticks:{...COPTS.scales.y.ticks,font:{size:12}}}}}});
+  charts.prod=new Chart(document.getElementById('ch-prod'),{type:'bar',data:{labels:pS.map(([n])=>n.length>28?n.slice(0,27)+'…':n),datasets:[{data:pS.map(([,v])=>v),backgroundColor:'#6ee7b7',borderRadius:6}]},options:{indexAxis:'y',...COPTS,plugins:{legend:{display:false}},scales:{x:{...COPTS.scales.x,ticks:{...COPTS.scales.x.ticks,callback:v=>v>=1e6?(v/1e6).toFixed(0)+'M':v}},y:{...COPTS.scales.y,grid:{display:false},ticks:{...COPTS.scales.y.ticks,font:{size:10}}}}}});
 
   const cTop=Object.entries(agg.cust).sort((a,b)=>b[1].rev-a[1].rev).slice(0,20);
   document.getElementById('tbl-cust').innerHTML=`<thead><tr><th>#</th><th>Customer</th><th>Sales</th><th class="num">Orders</th><th class="num">Revenue</th></tr></thead><tbody>${cTop.map(([n,v],i)=>`<tr><td style="color:var(--txt3);font-weight:700">${i+1}</td><td style="font-weight:600">${n}</td><td><span class="badge b-gray">${v.sales}</span></td><td class="num">${v.so}</td><td class="num" style="font-weight:700;color:var(--mks)">${fmtRp(v.rev)}</td></tr>`).join('')}</tbody>`;
@@ -592,7 +592,7 @@ function renderSO(){
         backgroundColor:['#2563eb','#059669','#d97706','#7c3aed'],
         borderWidth:0,hoverOffset:6}]
     },options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{position:'bottom',labels:{color:'#8a93b0',font:{size:12},padding:12}},
+      plugins:{legend:{position:'bottom',labels:{color:'#8a93b0',font:{size:11},padding:12}},
         tooltip:{callbacks:{label:function(ctx){return' '+ctx.label+': '+fmtRp(ctx.parsed)+' ('+Math.round(ctx.parsed/segTotal*100)+'%)';}}}
       }
     }});
@@ -602,9 +602,9 @@ function renderSO(){
   document.getElementById('so-count-lbl').textContent=agg.cnt+' orders';
   if(isFullDay){
     const so=getSO();
-    document.getElementById('tbl-so').innerHTML=`<thead><tr><th>Date</th><th>No SO</th><th>Co</th><th>Customer</th><th>Sales</th><th>Product</th><th class="num">Qty</th><th class="num">Revenue</th></tr></thead><tbody>${so.map(r=>`<tr><td style="font-size:0.75rem;color:var(--txt3);white-space:nowrap">${fmtD(r.date)}</td><td style="font-size:0.75rem;color:var(--txt3)">${r.no_so}</td><td><span class="badge ${r.division==='MKU Bali'?'b-mku':'b-mks'}">${r.division==='MKU Bali'?'MKU':'MKS'}</span></td><td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${r.customer}</td><td style="color:var(--txt2);font-size:0.8rem">${r.sales}</td><td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.8rem" title="${getProdName(r.product)}">${getProdName(r.product)}</td><td class="num">${fmtQ(r.so_pcs)} <span style="color:var(--txt3)">${r.unit}</span></td><td class="num" style="font-weight:700;color:var(--mks)">${fmtRp(r.revenue)}</td></tr>`).join('')}</tbody>`;
+    document.getElementById('tbl-so').innerHTML=`<thead><tr><th>Date</th><th>No SO</th><th>Co</th><th>Customer</th><th>Sales</th><th>Product</th><th class="num">Qty</th><th class="num">Revenue</th></tr></thead><tbody>${so.map(r=>`<tr><td style="font-size:.63rem;color:var(--txt3);white-space:nowrap">${fmtD(r.date)}</td><td style="font-size:.62rem;color:var(--txt3)">${r.no_so}</td><td><span class="badge ${r.division==='MKU Bali'?'b-mku':'b-mks'}">${r.division==='MKU Bali'?'MKU':'MKS'}</span></td><td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${r.customer}</td><td style="color:var(--txt2);font-size:.68rem">${r.sales}</td><td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.68rem" title="${getProdName(r.product)}">${getProdName(r.product)}</td><td class="num">${fmtQ(r.so_pcs)} <span style="color:var(--txt3)">${r.unit}</span></td><td class="num" style="font-weight:700;color:var(--mks)">${fmtRp(r.revenue)}</td></tr>`).join('')}</tbody>`;
   } else {
-    document.getElementById('tbl-so').innerHTML=`<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--txt3)">📦 Detailed SO rows available for latest day only.<br><span style="font-size:0.8rem">Select <strong>${fmtD(RAW.latest)} ★</strong> to see full order list.</span></td></tr>`;
+    document.getElementById('tbl-so').innerHTML=`<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--txt3)">📦 Detailed SO rows available for latest day only.<br><span style="font-size:.68rem">Select <strong>${fmtD(RAW.latest)} ★</strong> to see full order list.</span></td></tr>`;
   }
 }
 
@@ -626,9 +626,9 @@ function renderDel(){
     if(stats.unf>0&&_worstArea){
       const _affected=new Set(del.filter(r=>r.ket==='UNFULFILLED').map(r=>r.customer)).size;
       const _lostRev=getLost().reduce((s,l)=>s+l.lost,0);
-      _insightEl.innerHTML=`<div style="background:var(--bad-l);border:1px solid var(--bad);border-radius:10px;padding:10px 16px;margin-bottom:12px;font-size:0.85rem;display:flex;gap:12px;align-items:center"><span style="font-size:1.2rem">⚠️</span><span><strong>${stats.unf} unfulfilled lines</strong> · ${_affected} customers affected · <strong>${fmtRp(_lostRev)}</strong> lost · Worst area: <strong>${_worstArea[0]}</strong> (${_worstArea[1].t-_worstArea[1].ok} issues)</span></div>`;
+      _insightEl.innerHTML=`<div style="background:var(--bad-l);border:1px solid var(--bad);border-radius:10px;padding:10px 16px;margin-bottom:12px;font-size:.75rem;display:flex;gap:12px;align-items:center"><span style="font-size:1.2rem">⚠️</span><span><strong>${stats.unf} unfulfilled lines</strong> · ${_affected} customers affected · <strong>${fmtRp(_lostRev)}</strong> lost · Worst area: <strong>${_worstArea[0]}</strong> (${_worstArea[1].t-_worstArea[1].ok} issues)</span></div>`;
     } else {
-      _insightEl.innerHTML=`<div style="background:var(--grn-l);border:1px solid var(--grn);border-radius:10px;padding:10px 16px;margin-bottom:12px;font-size:0.85rem;display:flex;gap:12px;align-items:center"><span style="font-size:1.2rem">✅</span><span><strong>All ${stats.tot} deliveries fulfilled.</strong> No issues today.</span></div>`;
+      _insightEl.innerHTML=`<div style="background:var(--grn-l);border:1px solid var(--grn);border-radius:10px;padding:10px 16px;margin-bottom:12px;font-size:.75rem;display:flex;gap:12px;align-items:center"><span style="font-size:1.2rem">✅</span><span><strong>All ${stats.tot} deliveries fulfilled.</strong> No issues today.</span></div>`;
     }
   }
 
@@ -643,7 +643,7 @@ function renderDel(){
   document.getElementById('del-insight').innerHTML=`<p class="lead"><span class="${_fp>=95?'ok':'bad'}">${_fp}% of delivery lines</span> were fully sent. ${_ws[0]&&_ws[0].m?`<b>${esc(_ws[0].n)}</b> has the most misses (${_ws[0].m} of ${_ws[0].t} lines); the top 3 areas are ${pct(_ws.slice(0,3).reduce((s,x)=>s+x.m,0),_tm)}% of all misses.`:'No missed lines.'} ${_dLost>0?`Lost sales: <span class="bad">${fmtRp(_dLost)}</span>.`:''}</p>`;
   // areas ranked by missed lines
   const aS=Object.entries(stats.by_area).map(([n,v])=>({n:n.replace(/\s+/g,' '),t:v.t,m:v.t-v.ok})).sort((a,b)=>b.m-a.m||b.t-a.t), mx=Math.max(...aS.map(x=>x.t),1);
-  document.getElementById('del-area-list').innerHTML=aS.map(x=>`<div style="display:grid;grid-template-columns:minmax(0,1.5fr) 1.2fr 132px;gap:10px;align-items:center;padding:5px 0;font-size:0.85rem"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(x.n)}">${esc(x.n)}</span><span style="display:flex;height:7px;border-radius:4px;background:var(--bg);overflow:hidden"><span style="width:${(x.t-x.m)/mx*100}%;background:var(--grn);opacity:.55"></span><span style="width:${x.m/mx*100}%;background:var(--bad)"></span></span><span style="text-align:right;color:var(--txt2);white-space:nowrap"><strong style="color:${x.m?'var(--bad)':'var(--grn)'}">${x.m}</strong> of ${x.t} · ${pct(x.t-x.m,x.t)}%</span></div>`).join('')||'<div style="padding:14px 0;color:var(--txt3)">No delivery data</div>';
+  document.getElementById('del-area-list').innerHTML=aS.map(x=>`<div style="display:grid;grid-template-columns:minmax(0,1.5fr) 1.2fr 132px;gap:10px;align-items:center;padding:5px 0;font-size:.72rem"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(x.n)}">${esc(x.n)}</span><span style="display:flex;height:7px;border-radius:4px;background:var(--bg);overflow:hidden"><span style="width:${(x.t-x.m)/mx*100}%;background:var(--grn);opacity:.55"></span><span style="width:${x.m/mx*100}%;background:var(--bad)"></span></span><span style="text-align:right;color:var(--txt2);white-space:nowrap"><strong style="color:${x.m?'var(--bad)':'var(--grn)'}">${x.m}</strong> of ${x.t} · ${pct(x.t-x.m,x.t)}%</span></div>`).join('')||'<div style="padding:14px 0;color:var(--txt3)">No delivery data</div>';
   // daily fulfilment line (both companies; stored per day as lines sent / lines)
   const _dd=(RAW.dates||[]).filter(d=>((RAW.months[d.slice(0,7)].delivery_by_date||{})[d]||{}).tot>0);
   if(charts.delDay)charts.delDay.destroy();
@@ -652,9 +652,9 @@ function renderDel(){
 
   document.getElementById('del-count-lbl').textContent=stats.tot+' lines';
   if(isFullDay){
-    document.getElementById('tbl-del').innerHTML=`<thead><tr><th>Co</th><th>Area</th><th>Customer</th><th>Sales</th><th>Product</th><th class="num">Qty</th><th>Unit</th><th>Status</th></tr></thead><tbody>${del.map(r=>`<tr><td><span class="badge ${r.co==='MKU'?'b-mku':'b-mks'}">${r.co}</span></td><td style="font-size:0.8rem;color:var(--txt2);white-space:nowrap">${r.area||''}</td><td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${r.customer||''}</td><td style="font-size:0.8rem;color:var(--txt2)">${r.sales||''}</td><td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.8rem" title="${getProdName(r.product)}">${getProdName(r.product)}</td><td class="num">${fmtQ(r.qty_bs||0)}</td><td style="font-size:0.8rem">${r.unit||''}</td><td><span class="badge ${r.ket==='FULFILLED'?'b-grn':'b-red'}">${r.ket==='FULFILLED'?'✓':'✗'}</span></td></tr>`).join('')}</tbody>`;
+    document.getElementById('tbl-del').innerHTML=`<thead><tr><th>Co</th><th>Area</th><th>Customer</th><th>Sales</th><th>Product</th><th class="num">Qty</th><th>Unit</th><th>Status</th></tr></thead><tbody>${del.map(r=>`<tr><td><span class="badge ${r.co==='MKU'?'b-mku':'b-mks'}">${r.co}</span></td><td style="font-size:.68rem;color:var(--txt2);white-space:nowrap">${r.area||''}</td><td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${r.customer||''}</td><td style="font-size:.68rem;color:var(--txt2)">${r.sales||''}</td><td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.68rem" title="${getProdName(r.product)}">${getProdName(r.product)}</td><td class="num">${fmtQ(r.qty_bs||0)}</td><td style="font-size:.68rem">${r.unit||''}</td><td><span class="badge ${r.ket==='FULFILLED'?'b-grn':'b-red'}">${r.ket==='FULFILLED'?'✓':'✗'}</span></td></tr>`).join('')}</tbody>`;
   } else {
-    document.getElementById('tbl-del').innerHTML=`<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--txt3)">🚚 Full delivery list available for latest day only.<br><span style="font-size:0.8rem">Select <strong>${fmtD(RAW.latest)} ★</strong> to see all lines.</span></td></tr>`;
+    document.getElementById('tbl-del').innerHTML=`<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--txt3)">🚚 Full delivery list available for latest day only.<br><span style="font-size:.68rem">Select <strong>${fmtD(RAW.latest)} ★</strong> to see all lines.</span></td></tr>`;
   }
 }
 
@@ -688,8 +688,8 @@ function renderReps(){
       <td class="num">${total?pct(rev,total):0}%</td><td class="num">${mid}</td>
       <td class="num" style="font-weight:700;color:${tcol}" title="${tp==null?'No target':fmtRp(t.ac)+' of '+fmtRp(t.tg)+' · month pace '+Math.round(pace*100)+'%'}">${tp==null?'—':Math.round(tp*100)+'%'}</td>
       <td class="num">${cl.length||'—'}</td>
-      <td class="num">${l?`<span style="color:var(--org);font-weight:700">${l.n}</span> <span style="color:var(--txt3);font-size:0.75rem">${fmtRp(l.rp)}</span>`:lp?'—':'…'}</td>
-      <td style="font-size:0.8rem;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${big?`<span style="font-weight:600">${esc(big[0])}</span> <span style="color:var(--txt3)">${fmtRp(big[1])}</span>`:'—'}</td></tr>`;}).join('')}</tbody>`;
+      <td class="num">${l?`<span style="color:var(--org);font-weight:700">${l.n}</span> <span style="color:var(--txt3);font-size:.62rem">${fmtRp(l.rp)}</span>`:lp?'—':'…'}</td>
+      <td style="font-size:.68rem;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${big?`<span style="font-weight:600">${esc(big[0])}</span> <span style="color:var(--txt3)">${fmtRp(big[1])}</span>`:'—'}</td></tr>`;}).join('')}</tbody>`;
 }
 
 function renderStock(f){
@@ -727,11 +727,11 @@ function renderStock(f){
   document.getElementById('stk-pills').innerHTML=[{f:'all',l:'All'},{f:'out',l:'🔴 Out ('+outCnt+')'},{f:'critical',l:'Critical ('+critCnt+')'},{f:'low',l:'Low ('+lowCnt+')'},{f:'dead',l:'💀 Dead ('+deadCnt+')'},{f:'idle',l:'Unsold 3 mo. ('+idleCnt+')'},{f:'ok',l:'OK ('+okCnt+')'}].map(({f:fl,l})=>`<button class="pill ${stockFilter===fl?'act':''}" onclick="renderStock('${fl}')">${l}</button>`).join('');
 
   if(!isFullDay&&stk.length===0&&stockFilter==='ok'){
-    document.getElementById('sg').innerHTML=`<p style="color:var(--txt3);padding:20px;font-size:0.85rem;grid-column:1/-1">✅ All items OK for this day — no alerts recorded.</p>`;
+    document.getElementById('sg').innerHTML=`<p style="color:var(--txt3);padding:20px;font-size:.75rem;grid-column:1/-1">✅ All items OK for this day — no alerts recorded.</p>`;
     return;
   }
   if(!isFullDay&&stockFilter==='ok'){
-    document.getElementById('sg').innerHTML=`<p style="color:var(--txt3);padding:20px;font-size:0.85rem;grid-column:1/-1">✅ OK items not stored for historical days. Select <strong>${fmtD(RAW.latest)} ★</strong> to browse all SKUs.</p>`;
+    document.getElementById('sg').innerHTML=`<p style="color:var(--txt3);padding:20px;font-size:.75rem;grid-column:1/-1">✅ OK items not stored for historical days. Select <strong>${fmtD(RAW.latest)} ★</strong> to browse all SKUs.</p>`;
     return;
   }
 
@@ -747,10 +747,10 @@ function renderStock(f){
 
   document.getElementById('sg').innerHTML=filtered.map(s=>{
     let stl = s.st==='dead' ? 'background:var(--bg);border:1px solid #94a3b8;' : '';
-    let lrHtml = s.lostRev > 0 ? `<div style="font-size:0.75rem;color:var(--bad);margin-top:4px;font-weight:700">Lost: ${fmtRp(s.lostRev)}</div>` : '';
-    return `<div class="si ${s.st}" style="${stl}"><div class="si-code">${s.code||s.c||''}${company==='ALL'?' · <b>'+s.co+'</b>':''}</div><div class="si-name">${s.name||s.n||''}</div>${lrHtml}${_av(s)>0?`<div style="font-size:0.75rem;color:var(--txt3);margin:-4px 0 6px">sells ~${fmtN(_av(s))}/mo</div>`:''}<div class="si-bottom"><div class="si-qty ${s.st}">${(s.saldo||s.s||0)<=0?'0':fmtQ(s.saldo||s.s||0)}<span style="font-size:0.75rem;font-weight:400;margin-left:2px">${s.unit||s.u||''}</span></div><div class="si-days ${s.st}">${s.st==='dead'?'DEAD':(s.saldo||s.s||0)<=0?'OUT':(s.buf||s.bf||0)>0?fmtQ(s.buf||s.bf||0)+'d':'—'}</div></div></div>`;
-  }).join('')||'<p style="color:var(--txt3);padding:20px;font-size:0.85rem">No items.</p>';
-  if(_total>_cap)document.getElementById('sg').insertAdjacentHTML('beforeend',`<p style="grid-column:1/-1;text-align:center;color:var(--txt3);font-size:0.8rem;padding:10px">Showing ${_cap} of ${_total} — search or pick a filter to narrow down</p>`);
+    let lrHtml = s.lostRev > 0 ? `<div style="font-size:.65rem;color:var(--bad);margin-top:4px;font-weight:700">Lost: ${fmtRp(s.lostRev)}</div>` : '';
+    return `<div class="si ${s.st}" style="${stl}"><div class="si-code">${s.code||s.c||''}${company==='ALL'?' · <b>'+s.co+'</b>':''}</div><div class="si-name">${s.name||s.n||''}</div>${lrHtml}${_av(s)>0?`<div style="font-size:.6rem;color:var(--txt3);margin:-4px 0 6px">sells ~${fmtN(_av(s))}/mo</div>`:''}<div class="si-bottom"><div class="si-qty ${s.st}">${(s.saldo||s.s||0)<=0?'0':fmtQ(s.saldo||s.s||0)}<span style="font-size:.6rem;font-weight:400;margin-left:2px">${s.unit||s.u||''}</span></div><div class="si-days ${s.st}">${s.st==='dead'?'DEAD':(s.saldo||s.s||0)<=0?'OUT':(s.buf||s.bf||0)>0?fmtQ(s.buf||s.bf||0)+'d':'—'}</div></div></div>`;
+  }).join('')||'<p style="color:var(--txt3);padding:20px;font-size:.75rem">No items.</p>';
+  if(_total>_cap)document.getElementById('sg').insertAdjacentHTML('beforeend',`<p style="grid-column:1/-1;text-align:center;color:var(--txt3);font-size:.7rem;padding:10px">Showing ${_cap} of ${_total} — search or pick a filter to narrow down</p>`);
 }
 
 // ── Lost sales ── one formula: (ordered − shipped) × unit price, per delivery line (pipeline: make_lost)
@@ -772,7 +772,7 @@ function getLost(){
 function setLostReason(k){lostReason=lostReason===k?'all':k;renderLost();}
 function lostBars(id,rows){
   const mx=rows.length?rows[0][1]:1;
-  document.getElementById(id).innerHTML=rows.length?rows.map(([k,v,n])=>`<div style="display:grid;grid-template-columns:minmax(0,1.7fr) 1fr 74px;gap:10px;align-items:center;padding:5px 0;font-size:0.85rem"><span title="${esc(k)} · ${n} lines" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k)}</span><span style="height:6px;border-radius:3px;background:var(--bg)"><span style="display:block;height:100%;width:${Math.max(3,v/mx*100)}%;border-radius:3px;background:var(--bad)"></span></span><span style="font-weight:700;text-align:right">${fmtRp(v)}</span></div>`).join(''):'<div style="padding:14px 0;color:var(--txt3);font-size:0.85rem">Nothing lost</div>';
+  document.getElementById(id).innerHTML=rows.length?rows.map(([k,v,n])=>`<div style="display:grid;grid-template-columns:minmax(0,1.7fr) 1fr 74px;gap:10px;align-items:center;padding:5px 0;font-size:.72rem"><span title="${esc(k)} · ${n} lines" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(k)}</span><span style="height:6px;border-radius:3px;background:var(--bg)"><span style="display:block;height:100%;width:${Math.max(3,v/mx*100)}%;border-radius:3px;background:var(--bad)"></span></span><span style="font-weight:700;text-align:right">${fmtRp(v)}</span></div>`).join(''):'<div style="padding:14px 0;color:var(--txt3);font-size:.74rem">Nothing lost</div>';
 }
 // Items that keep running out: days at zero stock (stock snapshots) vs the orders lost while out/short
 function renderRepeatOut(all,dates){
@@ -807,24 +807,24 @@ function renderLost(){
   }
   const incompl=dates.filter(d=>((((RAW.months[d.slice(0,7)]||{}).delivery_by_date||{})[d]||{}).lost_complete)===false).length;
   const noQty=all.filter(l=>l.short==null).length, noPrice=all.filter(l=>l.short&&!l.price).length;
-  const note=(incompl||noQty||noPrice)?`<div style="font-size:0.8rem;color:var(--txt3);margin-top:8px">Treat earlier totals as a floor: ${incompl?incompl+' day(s) only recorded fully-missed lines (partial shipments weren\'t stored). ':''}${noQty?noQty+' line(s) have no quantity. ':''}${noPrice?noPrice+' line(s) have no known price.':''}</div>`:'';
+  const note=(incompl||noQty||noPrice)?`<div style="font-size:.66rem;color:var(--txt3);margin-top:8px">Treat earlier totals as a floor: ${incompl?incompl+' day(s) only recorded fully-missed lines (partial shipments weren\'t stored). ':''}${noQty?noQty+' line(s) have no quantity. ':''}${noPrice?noPrice+' line(s) have no known price.':''}</div>`:'';
   document.getElementById('lost-head').innerHTML=`<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap">
     <div><div class="kpi-label">Lost sales · ${activeDate==='ALL'?(RAW.months[ck]||{}).label||'':fmtD(activeDate)}</div><div class="kpi-value bad" style="font-size:2rem">${fmtRp(total)}</div></div>
-    <div style="font-size:0.85rem;line-height:1.6;color:var(--txt2)"><strong>${sales>0?(total/sales*100).toFixed(1)+'%':'—'}</strong> of sales · <strong>${all.length}</strong> lines · <strong>${new Set(all.map(l=>l.customer)).size}</strong> customers<br>${delta}</div></div>${note}</div>`;
+    <div style="font-size:.78rem;line-height:1.6;color:var(--txt2)"><strong>${sales>0?(total/sales*100).toFixed(1)+'%':'—'}</strong> of sales · <strong>${all.length}</strong> lines · <strong>${new Set(all.map(l=>l.customer)).size}</strong> customers<br>${delta}</div></div>${note}</div>`;
 
   const byWhy={};all.forEach(l=>{const w=byWhy[l.reason]||(byWhy[l.reason]={rp:0,n:0});w.rp+=l.lost;w.n++;});
   document.getElementById('lost-why').innerHTML=Object.keys(LOST_WHY).filter(k=>byWhy[k]).map(k=>{const w=byWhy[k],c=LOST_WHY[k],on=lostReason===k;
     return `<div onclick="setLostReason('${k}')" style="cursor:pointer;padding:10px 12px;margin-bottom:8px;border-radius:10px;border:1px solid ${on?c.col:'var(--border)'};background:${on?'var(--bg)':'var(--white)'}">
-      <div style="display:flex;justify-content:space-between;gap:10px;font-size:0.85rem"><span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c.col};margin-right:7px"></span><strong>${c.label}</strong></span><span><strong>${fmtRp(w.rp)}</strong> · ${pct(w.rp,total)}% · ${w.n} lines</span></div>
+      <div style="display:flex;justify-content:space-between;gap:10px;font-size:.76rem"><span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c.col};margin-right:7px"></span><strong>${c.label}</strong></span><span><strong>${fmtRp(w.rp)}</strong> · ${pct(w.rp,total)}% · ${w.n} lines</span></div>
       <div style="height:5px;border-radius:3px;background:var(--bg);margin:7px 0 5px"><div style="height:100%;width:${pct(w.rp,total)}%;border-radius:3px;background:${c.col}"></div></div>
-      <div style="font-size:0.75rem;color:var(--txt3)">${c.act}</div></div>`;}).join('')||'<div style="padding:14px 0;color:var(--txt3);font-size:0.85rem">No lost lines in this period</div>';
+      <div style="font-size:.65rem;color:var(--txt3)">${c.act}</div></div>`;}).join('')||'<div style="padding:14px 0;color:var(--txt3);font-size:.74rem">No lost lines in this period</div>';
 
   if(charts.lost)charts.lost.destroy();
   charts.lost=new Chart(document.getElementById('ch-lost'),{type:'bar',
     data:{labels:dates.map(fmtD),datasets:Object.keys(LOST_WHY).map(k=>({label:LOST_WHY[k].label,backgroundColor:getComputedStyle(document.documentElement).getPropertyValue(LOST_WHY[k].col.slice(4,-1)).trim()||'#999',
       data:dates.map(d=>all.filter(l=>l.date===d&&l.reason===k).reduce((s,l)=>s+l.lost,0)/1e6),borderRadius:2}))},
     options:{responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>v+'M'}}},
-      plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:12}}},tooltip:{callbacks:{label:c=>c.dataset.label+': Rp '+c.parsed.y.toFixed(1)+'M'}}}}});
+      plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}},tooltip:{callbacks:{label:c=>c.dataset.label+': Rp '+c.parsed.y.toFixed(1)+'M'}}}}});
 
   renderRepeatOut(all,dates);
   const L=lostReason==='all'?all:all.filter(l=>l.reason===lostReason);
@@ -991,7 +991,7 @@ function renderMoM(){
   const reqPace=curTgt>0&&daysLeft>0?Math.round((curTgt-curRev)/daysLeft):0;
   const projPct=curTgt>0?Math.round(projRev/curTgt*100):0;
   const projCol=projPct>=100?'var(--grn)':projPct>=80?'var(--org)':'var(--bad)';
-  momEl.innerHTML=`<div class="card" style="margin-bottom:14px"><div class="card-hdr"><div class="card-title"><div class="ci mks">📈</div>Month-on-Month Run Rate</div><span class="card-sub">${prevMo.label||prevKey} → ${curMo.label||curKey}</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:0.75rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">${prevMo.label||prevKey}</div><div style="font-size:1rem;font-weight:800">${fmtRp(prevRev)}</div><div style="font-size:0.75rem;color:var(--txt3);margin-top:3px">${fmtRp(prevRate)}/day · ${prevDates.length} days</div></div><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:0.75rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">${curMo.label||curKey} (${curDN} days)</div><div style="font-size:1rem;font-weight:800">${fmtRp(curRev)}</div><div style="font-size:0.75rem;color:var(--txt3);margin-top:3px">${fmtRp(curRate)}/day</div></div><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:0.75rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">Run Rate Change</div><div style="font-size:1.4rem;font-weight:800;color:${col}">${rateChg>=0?'▲':'▼'} ${Math.abs(rateChg)}%</div><div style="font-size:0.75rem;color:var(--txt3);margin-top:3px">${fmtRp(curRate)}/day vs ${fmtRp(prevRate)}/day</div></div><div style="text-align:center;padding:12px;background:var(--mks-l);border-radius:10px;border:1px solid #c7d8fc"><div style="font-size:0.75rem;font-weight:700;color:var(--mks);text-transform:uppercase;margin-bottom:6px">Projected Month-End</div><div style="font-size:1.1rem;font-weight:800;color:${projCol}">${fmtRp(projRev)}</div><div style="font-size:0.8rem;font-weight:800;color:${projCol};margin-top:2px">${projPct}% of target</div><div style="font-size:0.75rem;color:var(--txt3);margin-top:3px">${reqPace>0?'Need '+fmtRp(reqPace)+'/day · ':''} ${daysLeft} days left</div></div></div></div>`;
+  momEl.innerHTML=`<div class="card" style="margin-bottom:14px"><div class="card-hdr"><div class="card-title"><div class="ci mks">📈</div>Month-on-Month Run Rate</div><span class="card-sub">${prevMo.label||prevKey} → ${curMo.label||curKey}</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">${prevMo.label||prevKey}</div><div style="font-size:1rem;font-weight:800">${fmtRp(prevRev)}</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(prevRate)}/day · ${prevDates.length} days</div></div><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">${curMo.label||curKey} (${curDN} days)</div><div style="font-size:1rem;font-weight:800">${fmtRp(curRev)}</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(curRate)}/day</div></div><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">Run Rate Change</div><div style="font-size:1.4rem;font-weight:800;color:${col}">${rateChg>=0?'▲':'▼'} ${Math.abs(rateChg)}%</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(curRate)}/day vs ${fmtRp(prevRate)}/day</div></div><div style="text-align:center;padding:12px;background:var(--mks-l);border-radius:10px;border:1px solid #c7d8fc"><div style="font-size:.6rem;font-weight:700;color:var(--mks);text-transform:uppercase;margin-bottom:6px">Projected Month-End</div><div style="font-size:1.1rem;font-weight:800;color:${projCol}">${fmtRp(projRev)}</div><div style="font-size:.7rem;font-weight:800;color:${projCol};margin-top:2px">${projPct}% of target</div><div style="font-size:.6rem;color:var(--txt3);margin-top:3px">${reqPace>0?'Need '+fmtRp(reqPace)+'/day · ':''} ${daysLeft} days left</div></div></div></div>`;
 }
 
 // ── Business tab ──────────────────────────────────────────────────────────────
@@ -1017,12 +1017,12 @@ function renderBusiness(){
         ${kpi('Top 20% of customers',p20+'%','of this year\'s revenue · '+n20+' customers','c-pur')}
         ${kpi('Best area',esc(rows[0]?rows[0].name.replace(/\s+/g,' '):'—'),rows[0]?fmtRp(rows[0].total)+' this year':'','c-grn')}
       </div>
-      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci grn">📍</div>Area Performance — Monthly Revenue</div><span class="card-sub">${inProg?latestMon+' is partial · trend compares the projected month ('+Math.round(pace*100)+'% of working days done)':''}</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Area</th><th>Div</th>${cols.map((m,i)=>`<th class="num">${m.slice(0,3)}${inProg&&i===cols.length-1?' so far':''}</th>`).join('')}${inProg?'<th class="num">Projected</th>':''}<th class="num">Year</th><th class="num">Trend</th></tr></thead><tbody>${rows.map(a=>{const vals=cols.map(m=>a.monthly[m]||0);const last=vals[vals.length-1]*f,prev=vals[vals.length-2]||0;const trend=prev>0?Math.round((last-prev)/prev*100):0;const col=trend>0?'var(--grn)':trend<0?'var(--bad)':'var(--txt3)';const arrow=trend>0?'▲ '+trend+'%':trend<0?'▼ '+Math.abs(trend)+'%':'—';return`<tr><td style="font-weight:600;font-size:0.8rem">${esc(a.name.replace(/\s+/g,' '))}</td><td style="font-size:0.75rem;color:var(--txt3)">${(a.division||'').replace(' Bali','')}</td>${vals.map(v=>`<td class="num">${fmtRp(v)}</td>`).join('')}${inProg?`<td class="num" style="font-weight:600">${fmtRp(last)}</td>`:''}<td class="num" style="font-weight:700">${fmtRp(a.total)}</td><td class="num" style="font-weight:700;color:${col};font-size:0.8rem">${arrow}</td></tr>`;}).join('')}</tbody></table></div></div>`;
+      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci grn">📍</div>Area Performance — Monthly Revenue</div><span class="card-sub">${inProg?latestMon+' is partial · trend compares the projected month ('+Math.round(pace*100)+'% of working days done)':''}</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Area</th><th>Div</th>${cols.map((m,i)=>`<th class="num">${m.slice(0,3)}${inProg&&i===cols.length-1?' so far':''}</th>`).join('')}${inProg?'<th class="num">Projected</th>':''}<th class="num">Year</th><th class="num">Trend</th></tr></thead><tbody>${rows.map(a=>{const vals=cols.map(m=>a.monthly[m]||0);const last=vals[vals.length-1]*f,prev=vals[vals.length-2]||0;const trend=prev>0?Math.round((last-prev)/prev*100):0;const col=trend>0?'var(--grn)':trend<0?'var(--bad)':'var(--txt3)';const arrow=trend>0?'▲ '+trend+'%':trend<0?'▼ '+Math.abs(trend)+'%':'—';return`<tr><td style="font-weight:600;font-size:.7rem">${esc(a.name.replace(/\s+/g,' '))}</td><td style="font-size:.63rem;color:var(--txt3)">${(a.division||'').replace(' Bali','')}</td>${vals.map(v=>`<td class="num">${fmtRp(v)}</td>`).join('')}${inProg?`<td class="num" style="font-weight:600">${fmtRp(last)}</td>`:''}<td class="num" style="font-weight:700">${fmtRp(a.total)}</td><td class="num" style="font-weight:700;color:${col};font-size:.7rem">${arrow}</td></tr>`;}).join('')}</tbody></table></div></div>`;
     }
     // customers to call: bought last month, nothing this month
     const elL=document.getElementById('biz-lapsed'), lpi=lapsedInfo();
     if(elL&&lpi){
-      elL.innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">📞</div>Customers to follow up</div><span class="card-sub">Bought in ${lpi.prev}, not ${lpi.inProgress?'yet ':''}in ${lpi.cur} · top 25 of ${lpi.list.length}</span></div><div class="tbl-wrap" style="max-height:420px;overflow-y:auto"><table class="tbl"><thead><tr><th>Customer</th><th>Rep</th><th>Area</th><th>Segment</th><th class="num">${lpi.prev} sales</th></tr></thead><tbody>${lpi.list.slice(0,25).map(x=>`<tr><td style="font-weight:600">${esc(x.name)}</td><td>${esc(x.rep)}</td><td style="font-size:0.8rem;color:var(--txt2)">${esc(x.area)}</td><td style="font-size:0.8rem;color:var(--txt3)">${esc(x.group||'')}</td><td class="num" style="font-weight:700">${fmtRp(x.prev)}</td></tr>`).join('')}</tbody></table></div></div>`;
+      elL.innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">📞</div>Customers to follow up</div><span class="card-sub">Bought in ${lpi.prev}, not ${lpi.inProgress?'yet ':''}in ${lpi.cur} · top 25 of ${lpi.list.length}</span></div><div class="tbl-wrap" style="max-height:420px;overflow-y:auto"><table class="tbl"><thead><tr><th>Customer</th><th>Rep</th><th>Area</th><th>Segment</th><th class="num">${lpi.prev} sales</th></tr></thead><tbody>${lpi.list.slice(0,25).map(x=>`<tr><td style="font-weight:600">${esc(x.name)}</td><td>${esc(x.rep)}</td><td style="font-size:.66rem;color:var(--txt2)">${esc(x.area)}</td><td style="font-size:.66rem;color:var(--txt3)">${esc(x.group||'')}</td><td class="num" style="font-weight:700">${fmtRp(x.prev)}</td></tr>`).join('')}</tbody></table></div></div>`;
     }
     const el2=document.getElementById('biz-seg');
     if(el2&&_CUST){
@@ -1048,15 +1048,15 @@ function renderBusiness(){
          <div style="flex-shrink:0;text-align:center;padding:20px;background:var(--bg);border-radius:12px;border:1px solid var(--bdr);">
             <div style="font-size:3rem;line-height:1">👑</div>
             <div style="font-size:2rem;font-weight:800;color:var(--mks);margin:8px 0">${top20Pct}%</div>
-            <div style="font-size:0.8rem;color:var(--txt2);font-weight:600">of total revenue</div>
-            <div style="font-size:0.75rem;color:var(--txt3);margin-top:4px">comes from your top ${top20Count} customers</div>
+            <div style="font-size:.7rem;color:var(--txt2);font-weight:600">of total revenue</div>
+            <div style="font-size:.6rem;color:var(--txt3);margin-top:4px">comes from your top ${top20Count} customers</div>
          </div>
          <div style="flex-grow:1;max-height:200px;overflow-y:auto;border:1px solid var(--bdr);border-radius:8px">
             <table class="tbl" style="margin:0">
               <thead style="position:sticky;top:0;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,0.05)"><tr><th>VIP Customer</th><th>Rep</th><th class="num">Revenue</th><th class="num">% of Total</th></tr></thead>
               <tbody>
-                ${top20Custs.slice(0,25).map(c=>`<tr><td style="font-weight:700;font-size:0.8rem">${c.name}</td><td style="font-size:0.75rem;color:var(--txt2)">${c.rep}</td><td class="num" style="color:var(--grn);font-weight:700">${fmtRp(c.total)}</td><td class="num">${(c.total/grandTotal*100).toFixed(1)}%</td></tr>`).join('')}
-                ${top20Count > 25 ? `<tr><td colspan="4" style="text-align:center;font-size:0.75rem;color:var(--txt3)">+ ${top20Count - 25} more VIPs...</td></tr>` : ''}
+                ${top20Custs.slice(0,25).map(c=>`<tr><td style="font-weight:700;font-size:.7rem">${c.name}</td><td style="font-size:.65rem;color:var(--txt2)">${c.rep}</td><td class="num" style="color:var(--grn);font-weight:700">${fmtRp(c.total)}</td><td class="num">${(c.total/grandTotal*100).toFixed(1)}%</td></tr>`).join('')}
+                ${top20Count > 25 ? `<tr><td colspan="4" style="text-align:center;font-size:.65rem;color:var(--txt3)">+ ${top20Count - 25} more VIPs...</td></tr>` : ''}
               </tbody>
             </table>
          </div>
@@ -1079,7 +1079,7 @@ function renderCustomerSearch(q){
   all.sort((a,b)=>b.total-a.total);
   const _latMon=(_CUST.months||[]).slice(-1)[0]||'May';
   const _prevMon=(_CUST.months||[]).slice(-2,-1)[0]||'';
-  el.innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">👥</div>Customer Profiles</div><span class="card-sub">${all.length} customers</span></div><div style="margin-bottom:12px;padding:12px 16px 0"><input type="text" value="${q||''}" placeholder="Search customer or rep..." oninput="renderCustomerSearch(this.value)" style="width:100%;padding:8px 12px;border:1px solid var(--bdr);border-radius:8px;font-size:0.85rem;font-family:inherit"></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Customer</th><th>Rep</th><th>Segment</th><th class="num">Total Spend</th><th>Last Order</th><th>Status</th></tr></thead><tbody>${all.slice(0,50).map(c=>{const isActive=c.last_month===_latMon;const isRecent=c.last_month===_prevMon;const statusCol=isActive?'var(--grn)':isRecent?'var(--org)':'var(--bad)';const statusLbl=isActive?'Active':isRecent?'Last month':'Inactive';return`<tr><td style="font-weight:600;font-size:0.8rem">${c.name}</td><td style="font-size:0.75rem;color:var(--txt2)">${c.rep}</td><td style="font-size:0.75rem">${c.group||'—'}</td><td class="num" style="font-weight:700;color:var(--mks)">${fmtRp(c.total)}</td><td style="font-size:0.75rem;color:var(--txt3)">${c.last_month||'—'}</td><td><span style="font-size:0.75rem;font-weight:700;color:${statusCol};background:${isActive?'var(--grn-l)':isRecent?'var(--org-l)':'var(--bad-l)'};padding:2px 7px;border-radius:4px">${statusLbl}</span></td></tr>`;}).join('')}</tbody></table></div></div>`;
+  el.innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">👥</div>Customer Profiles</div><span class="card-sub">${all.length} customers</span></div><div style="margin-bottom:12px;padding:12px 16px 0"><input type="text" value="${q||''}" placeholder="Search customer or rep..." oninput="renderCustomerSearch(this.value)" style="width:100%;padding:8px 12px;border:1px solid var(--bdr);border-radius:8px;font-size:.75rem;font-family:inherit"></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Customer</th><th>Rep</th><th>Segment</th><th class="num">Total Spend</th><th>Last Order</th><th>Status</th></tr></thead><tbody>${all.slice(0,50).map(c=>{const isActive=c.last_month===_latMon;const isRecent=c.last_month===_prevMon;const statusCol=isActive?'var(--grn)':isRecent?'var(--org)':'var(--bad)';const statusLbl=isActive?'Active':isRecent?'Last month':'Inactive';return`<tr><td style="font-weight:600;font-size:.7rem">${c.name}</td><td style="font-size:.65rem;color:var(--txt2)">${c.rep}</td><td style="font-size:.63rem">${c.group||'—'}</td><td class="num" style="font-weight:700;color:var(--mks)">${fmtRp(c.total)}</td><td style="font-size:.65rem;color:var(--txt3)">${c.last_month||'—'}</td><td><span style="font-size:.6rem;font-weight:700;color:${statusCol};background:${isActive?'var(--grn-l)':isRecent?'var(--org-l)':'var(--bad-l)'};padding:2px 7px;border-radius:4px">${statusLbl}</span></td></tr>`;}).join('')}</tbody></table></div></div>`;
 }
 
 function switchTabBiz(){switchTab('biz');renderBusiness();}
