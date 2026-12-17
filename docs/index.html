@@ -132,9 +132,9 @@
   <div class="tc" id="tc-stock">
     <p class="lead" id="lead-stk"></p>
     <div class="kpi-strip n4" id="stk-kpis" style="margin-bottom:14px"></div>
-    <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">🏭</div>Stock Levels</div><div class="pills" id="stk-pills"></div></div>
-      <div class="stk-tools"><input id="stk-q" type="search" placeholder="Search item or code…" oninput="renderStock()"><select id="stk-sort" onchange="renderStock()"><option value="lost">Sort: lost sales</option><option value="cover">Sort: days of cover (lowest)</option><option value="sales">Sort: best sellers</option><option value="name">Sort: name</option></select></div>
-      <div class="sg" id="sg"></div></div>
+    <div class="card"><div class="card-hdr"><div><div class="card-title" id="stk-title"></div><div class="card-sub" id="stk-desc" style="margin-top:2px"></div></div><a class="more" id="stk-all" onclick="stkView('all')"></a></div>
+      <div class="stk-tools"><input id="stk-q" type="search" placeholder="Search item or code…" oninput="stkAll=false;renderStock()"></div>
+      <div class="tbl-wrap" style="max-height:540px;overflow:auto"><table class="tbl" id="tbl-stk"></table></div></div>
   </div>
 
   <!-- LOST SALES TAB -->

@@ -230,3 +230,5 @@ details.card>summary{list-style:none;cursor:pointer;margin-bottom:0}
 details.card>summary::-webkit-details-marker{display:none}
 details.card>summary::after{content:"▾";color:var(--txt3);margin-left:10px}
 details.card[open]>summary{margin-bottom:12px}details.card[open]>summary::after{content:"▴"}
+.kpi-card.sel{box-shadow:0 0 0 2px var(--txt)}
+#tbl-stk thead th{position:sticky;top:0;background:var(--white);z-index:1}
