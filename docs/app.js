@@ -257,7 +257,7 @@ function getStk(){
   const sd=(((RAW.months[date.slice(0,7)]||{}).stock_by_date)||RAW.stock_by_date||{})[date];if(!sd)return[];
   const full=isLatest(date);
   // 'out' with no sales in the last 3 months is a catalogue leftover ('idle'), not lost-sales risk
-  const T=(l,co)=>(l||[]).map(s=>({...s,co,st:s.st==='out'&&!(s.avg3m>0)?'idle':s.st}));
+  const T=(l,co)=>(l||[]).map(s=>({...s,co,st:s.st==='out'&&!((s.avg3m??s.avg3)>0)?'idle':s.st}));
   const mku=T(full?sd.MKU_full||sd.MKU:sd.MKU,'MKU'), mks=T(full?sd.MKS_full||sd.MKS:sd.MKS,'MKS');
   return company==='MKU'?mku:company==='MKS'?mks:[...mku,...mks];
 }
@@ -707,8 +707,11 @@ function renderStock(f){
   });
 
   const cnt=k=>stk.filter(s=>s.st===k).length;
-  const totalSKU=(stkSum&&!isFullDay)?stkSum.mku_total+stkSum.mks_total:stk.length;
-  const outCnt=cnt('out'),critCnt=cnt('critical'),lowCnt=cnt('low'),deadCnt=cnt('dead'),idleCnt=cnt('idle');
+  // totals from the stored summary (company-aware); compressed days no longer list OK/unsold items
+  const sm=k=>!stkSum?null:(company==='MKU'?stkSum['mku_'+k]:company==='MKS'?stkSum['mks_'+k]:stkSum['mku_'+k]+stkSum['mks_'+k]);
+  const totalSKU=sm('total')??stk.length;
+  const outCnt=cnt('out'),critCnt=cnt('critical'),lowCnt=cnt('low'),deadCnt=cnt('dead');
+  const idleCnt=sm('out')!=null?Math.max(sm('out')-outCnt,0):cnt('idle');
 
   document.getElementById('stk-kpis').innerHTML=`
     <div class="kpi-card c-gray"><div class="kpi-icon gray">📦</div><div class="kpi-label">Active SKUs</div><div class="kpi-value">${totalSKU}</div><div class="kpi-sub">${dl}</div></div>

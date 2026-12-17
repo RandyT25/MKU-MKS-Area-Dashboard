@@ -176,9 +176,13 @@ def compress_so(so_list):
         "prod_rev":dict(sorted(prod_rev.items(),key=lambda x:-x[1])[:10]),
         "cust":dict(sorted(cust_rev.items(),key=lambda x:-x[1]["rev"])[:20])}
 
+def _unsold_out(s):
+    """Zero stock and no sales in 3 months: catalogue leftover, not worth storing per day."""
+    return s["st"]=="out" and not (s.get("avg3m", s.get("avg3", 0)) or 0) > 0
+
 def compress_stock(mku_full, mks_full):
-    return {"MKU":[s for s in mku_full if s["st"]!="ok"],
-        "MKS":[s for s in mks_full if s["st"]!="ok"],
+    return {"MKU":[s for s in mku_full if s["st"]!="ok" and not _unsold_out(s)],
+        "MKS":[s for s in mks_full if s["st"]!="ok" and not _unsold_out(s)],
         "summary":{"mku_total":len(mku_full),"mks_total":len(mks_full),
             "mku_out":sum(1 for s in mku_full if s["st"]=="out"),
             "mks_out":sum(1 for s in mks_full if s["st"]=="out"),
@@ -761,6 +765,15 @@ def day_lost(raw, so_rows, mku_del, mks_del, mku_stock, mks_stock):
     return (make_lost(mku_del, "MKU", stock_index(mku_stock), prices, names, True)
           + make_lost(mks_del, "MKS", stock_index(mks_stock), prices, names, True))
 
+def slim_stock():
+    """One-off: drop unsold out-of-stock items from every stored day's compressed list (counts live in `summary`)."""
+    raw = load_existing()
+    for mo in raw["months"].values():
+        for sd in mo["stock_by_date"].values():
+            for co in ("MKU", "MKS"): sd[co] = [s for s in sd.get(co, []) if not _unsold_out(s)]
+    DATA_JS.write_text("const RAW = " + json.dumps(raw, ensure_ascii=False, separators=(",", ":")) + ";", encoding="utf-8")
+    print(f"data.js {DATA_JS.stat().st_size/1e6:.1f} MB")
+
 def backfill_lost():
     """One-off: add `lost` to days that lack it, from stored issues / full rows.
     Prices bootstrap from customers.js. Older days only hold full misses (partial
@@ -1005,4 +1018,4 @@ def main():
     print(f"\nPipeline complete. Latest: {raw['latest']} ✓")
 
 if __name__ == "__main__":
-    backfill_lost() if "--backfill-lost" in sys.argv else main()
+    slim_stock() if "--slim-stock" in sys.argv else backfill_lost() if "--backfill-lost" in sys.argv else main()
