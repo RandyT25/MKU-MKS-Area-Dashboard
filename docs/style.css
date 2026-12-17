@@ -1,9 +1,9 @@
 :root{
   --bg:#f4f6f9;--white:#fff;--border:#e4e8ef;--border2:#d0d7e3;
   --txt:#1a2035;--txt2:#4a5472;--txt3:#8a93b0;
-  --mku:#dc2626;--mku-l:#fef2f2;
-  --bad:#b91c1c;--bad-l:#fef2f2;
-  --mks:#2563eb;--mks-l:#eff4ff;
+  --co-mku:#dc2626;--co-mku-l:#fef2f2;--co-mks:#2563eb;--co-mks-l:#eff4ff;  /* company colours: logo + MKU/MKS badges only */
+  --mku:#7c3aed;--mku-l:#f5f3ff;--mks:#7c3aed;--mks-l:#f5f3ff;  /* UI accent */
+  --bad:#c2410c;--bad-l:#fff7ed;
   --grn:#059669;--grn-l:#ecfdf5;
   --org:#d97706;--org-l:#fffbeb;
   --pur:#7c3aed;--pur-l:#f5f3ff;
@@ -14,7 +14,7 @@
 body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--txt);font-size:13px;}
 .topbar{background:var(--white);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;height:60px;gap:10px;position:sticky;top:0;z-index:100;box-shadow:0 2px 12px rgba(0,0,0,.05);}
 .logo{font-family:'Playfair Display',serif;font-size:1.05rem;white-space:nowrap;flex-shrink:0;}
-.logo .mku{color:var(--mku);}.logo .mks{color:var(--mks);}
+.logo .mku{color:var(--co-mku);}.logo .mks{color:var(--co-mks);}
 .vdiv{width:1px;height:28px;background:var(--border);flex-shrink:0;}
 .date-chip{font-size:.68rem;font-weight:600;color:var(--txt2);background:var(--bg);padding:5px 11px;border-radius:20px;border:1px solid var(--border);white-space:nowrap;flex-shrink:0;}
 .spacer{flex:1;}
@@ -89,9 +89,9 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .tbl thead th.num{text-align:right;}
 .tbl tfoot td.num{text-align:right;}
 .badge{display:inline-flex;align-items:center;font-size:.61rem;font-weight:700;padding:3px 8px;border-radius:20px;}
-.b-mku{background:var(--mku-l);color:var(--mku);}.b-mks{background:var(--mks-l);color:var(--mks);}
+.b-mku{background:var(--co-mku-l);color:var(--co-mku);}.b-mks{background:var(--co-mks-l);color:var(--co-mks);}
 .b-grn{background:var(--grn-l);color:var(--grn);}.b-org{background:var(--org-l);color:var(--org);}
-.b-pur{background:var(--pur-l);color:var(--pur);}.b-red{background:#fef2f2;color:#dc2626;}
+.b-pur{background:var(--pur-l);color:var(--pur);}.b-red{background:var(--bad-l);color:var(--bad);}
 .b-gray{background:var(--bg);color:var(--txt2);border:1px solid var(--border);}
 .tr-nuris-sanur td{background:rgba(124,58,237,.04)!important;}
 .tr-nuris-seminyak td{background:rgba(217,119,6,.04)!important;}
@@ -215,7 +215,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .stk-tools input{flex:1;min-width:180px}
 
 /* readability pass (colour + hierarchy only; sizes untouched) */
-:root{--txt3:#5f6985;--grn:#047857;--org:#b45309}
+:root{--txt3:#5f6985;--grn:#047857;--org:#a16207;--org-l:#fefce8}
 .kpi-label,.tbl thead th{text-transform:none;letter-spacing:0}
 .tbl .num,.kpi-value,.kpi-sub,.attn{font-variant-numeric:tabular-nums}
 .ci,.kpi-icon{display:none}

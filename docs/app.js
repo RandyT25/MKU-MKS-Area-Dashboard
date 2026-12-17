@@ -367,7 +367,7 @@ function renderKPIs(){
 
 function renderTarget(){
   const {targets:T,area_targets:areas,nestle_areas:nestleA}=getTgt();
-  const COL={FOOD:'#2563eb',BEVERAGE:'#059669',BAKERY:'#d97706',NESTLE:'#7c3aed'};
+  const COL={FOOD:'#0d9488',BEVERAGE:'#059669',BAKERY:'#d97706',NESTLE:'#7c3aed'};
   const ICO={FOOD:'🍽️',BEVERAGE:'🥤',BAKERY:'🥐',NESTLE:'☕'};
   const tot_t=Object.values(T).reduce((s,t)=>s+t.target,0);
   const tot_a=Object.values(T).reduce((s,t)=>s+t.achievement,0);
@@ -381,11 +381,11 @@ function renderTarget(){
   const timePct=Math.round(dayNum/daysInMonth*100);
   const badgeCls=p=>p>=timePct?'b-grn':p>=(timePct*0.75)?'b-org':'b-red';
 
-  const catBg={FOOD:'#eff4ff',BEVERAGE:'#ecfdf5',BAKERY:'#fffbeb',NESTLE:'#f5f3ff'};
-  const catBd={FOOD:'#c7d8fc',BEVERAGE:'#a7f3d0',BAKERY:'#fde68a',NESTLE:'#ddd6fe'};
+  const catBg={FOOD:'#f0fdfa',BEVERAGE:'#ecfdf5',BAKERY:'#fffbeb',NESTLE:'#f5f3ff'};
+  const catBd={FOOD:'#99f6e4',BEVERAGE:'#a7f3d0',BAKERY:'#fde68a',NESTLE:'#ddd6fe'};
   document.getElementById('tgt-cats').innerHTML=`
     <div style="display:grid;grid-template-columns:repeat(${cats.length+1},1fr);gap:12px">
-      <div style="background:linear-gradient(135deg,#eff4ff,#dce8ff);border:1px solid #c7d8fc;border-radius:12px;padding:18px;border-top:3px solid var(--mks)">
+      <div style="background:linear-gradient(135deg,#f0fdfa,#ccfbf1);border:1px solid #99f6e4;border-radius:12px;padding:18px;border-top:3px solid var(--mks)">
         <div style="font-size:.61rem;font-weight:700;color:var(--mks);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">🎯 Grand Total</div>
         <div style="font-size:2rem;font-weight:800;line-height:1;margin-bottom:4px">${tp}%</div>
         <div style="font-size:.7rem;color:var(--txt2);margin-bottom:10px">${fmtRp(tot_a)} / ${fmtRp(tot_t)}</div>
@@ -403,8 +403,8 @@ function renderTarget(){
 
   if(charts.global)charts.global.destroy();
   charts.global=new Chart(document.getElementById('ch-global'),{type:'bar',data:{labels:['Food, Bev & Bakery'],datasets:[
-    {label:'Food Target',data:[T.FOOD?.target||0],backgroundColor:'#c7d8fc',borderRadius:6,stack:'a'},
-    {label:'Food Achieved',data:[T.FOOD?.achievement||0],backgroundColor:'#2563eb',borderRadius:6,stack:'b'},
+    {label:'Food Target',data:[T.FOOD?.target||0],backgroundColor:'#99f6e4',borderRadius:6,stack:'a'},
+    {label:'Food Achieved',data:[T.FOOD?.achievement||0],backgroundColor:'#0d9488',borderRadius:6,stack:'b'},
     {label:'Bev Target',data:[T.BEVERAGE?.target||0],backgroundColor:'#a7f3d0',borderRadius:6,stack:'c'},
     {label:'Bev Achieved',data:[T.BEVERAGE?.achievement||0],backgroundColor:'#059669',borderRadius:6,stack:'d'},
     {label:'Bakery Target',data:[T.BAKERY?.target||0],backgroundColor:'#fde68a',borderRadius:6,stack:'e'},
@@ -415,7 +415,7 @@ function renderTarget(){
   charts.area=new Chart(document.getElementById('ch-area'),{type:'bar',data:{
     labels:areas.map(a=>a.area.length>14?a.area.slice(0,13)+'…':a.area),
     datasets:[
-      {label:'Achieved',data:areas.map(a=>a.food_ach+a.bev_ach+(a.bakery_ach||0)),backgroundColor:areas.map(a=>a.area.includes('SANUR')&&a.area.includes('NAUGHTY NURIS')?'#a78bfa':a.area.includes('SEMINYAK')&&a.area.includes('NAUGHTY NURIS')?'#f59e0b':'#93b4f8'),borderRadius:4,stack:'a'},
+      {label:'Achieved',data:areas.map(a=>a.food_ach+a.bev_ach+(a.bakery_ach||0)),backgroundColor:areas.map(a=>a.area.includes('SANUR')&&a.area.includes('NAUGHTY NURIS')?'#a78bfa':a.area.includes('SEMINYAK')&&a.area.includes('NAUGHTY NURIS')?'#f59e0b':'#5eead4'),borderRadius:4,stack:'a'},
       {label:'Remaining',data:areas.map(a=>Math.max(0,(a.food_target+a.bev_target+(a.bakery_target||0))-(a.food_ach+a.bev_ach+(a.bakery_ach||0)))),backgroundColor:'#e4e8ef',stack:'a'}
     ]},options:{...COPTS,scales:{...COPTS.scales,x:{...COPTS.scales.x,stacked:true},y:{...COPTS.scales.y,stacked:true,ticks:{...COPTS.scales.y.ticks,callback:v=>v>=1e9?(v/1e9).toFixed(1)+'B':v>=1e6?(v/1e6).toFixed(0)+'M':v}}}}});
 
@@ -589,7 +589,7 @@ function renderSO(){
     charts.seg=new Chart(segEl,{type:'doughnut',data:{
       labels:['Food','Beverage','Bakery','Nestlé'],
       datasets:[{data:[segFood,segBev,segBakery,segNes],
-        backgroundColor:['#2563eb','#059669','#d97706','#7c3aed'],
+        backgroundColor:['#0d9488','#059669','#d97706','#7c3aed'],
         borderWidth:0,hoverOffset:6}]
     },options:{responsive:true,maintainAspectRatio:false,
       plugins:{legend:{position:'bottom',labels:{color:'#8a93b0',font:{size:11},padding:12}},
@@ -996,7 +996,7 @@ function renderMoM(){
   const reqPace=curTgt>0&&daysLeft>0?Math.round((curTgt-curRev)/daysLeft):0;
   const projPct=curTgt>0?Math.round(projRev/curTgt*100):0;
   const projCol=projPct>=100?'var(--grn)':projPct>=80?'var(--org)':'var(--bad)';
-  momEl.innerHTML=`<div class="card" style="margin-bottom:14px"><div class="card-hdr"><div class="card-title"><div class="ci mks">📈</div>Month-on-Month Run Rate</div><span class="card-sub">${prevMo.label||prevKey} → ${curMo.label||curKey}</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">${prevMo.label||prevKey}</div><div style="font-size:1rem;font-weight:800">${fmtRp(prevRev)}</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(prevRate)}/day · ${prevDates.length} days</div></div><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">${curMo.label||curKey} (${curDN} days)</div><div style="font-size:1rem;font-weight:800">${fmtRp(curRev)}</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(curRate)}/day</div></div><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">Run Rate Change</div><div style="font-size:1.4rem;font-weight:800;color:${col}">${rateChg>=0?'▲':'▼'} ${Math.abs(rateChg)}%</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(curRate)}/day vs ${fmtRp(prevRate)}/day</div></div><div style="text-align:center;padding:12px;background:var(--mks-l);border-radius:10px;border:1px solid #c7d8fc"><div style="font-size:.6rem;font-weight:700;color:var(--mks);text-transform:uppercase;margin-bottom:6px">Projected Month-End</div><div style="font-size:1.1rem;font-weight:800;color:${projCol}">${fmtRp(projRev)}</div><div style="font-size:.7rem;font-weight:800;color:${projCol};margin-top:2px">${projPct}% of target</div><div style="font-size:.6rem;color:var(--txt3);margin-top:3px">${reqPace>0?'Need '+fmtRp(reqPace)+'/day · ':''} ${daysLeft} days left</div></div></div></div>`;
+  momEl.innerHTML=`<div class="card" style="margin-bottom:14px"><div class="card-hdr"><div class="card-title"><div class="ci mks">📈</div>Month-on-Month Run Rate</div><span class="card-sub">${prevMo.label||prevKey} → ${curMo.label||curKey}</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">${prevMo.label||prevKey}</div><div style="font-size:1rem;font-weight:800">${fmtRp(prevRev)}</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(prevRate)}/day · ${prevDates.length} days</div></div><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">${curMo.label||curKey} (${curDN} days)</div><div style="font-size:1rem;font-weight:800">${fmtRp(curRev)}</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(curRate)}/day</div></div><div style="text-align:center;padding:12px;background:var(--bg);border-radius:10px"><div style="font-size:.6rem;font-weight:700;color:var(--txt3);text-transform:uppercase;margin-bottom:6px">Run Rate Change</div><div style="font-size:1.4rem;font-weight:800;color:${col}">${rateChg>=0?'▲':'▼'} ${Math.abs(rateChg)}%</div><div style="font-size:.63rem;color:var(--txt3);margin-top:3px">${fmtRp(curRate)}/day vs ${fmtRp(prevRate)}/day</div></div><div style="text-align:center;padding:12px;background:var(--mks-l);border-radius:10px;border:1px solid #99f6e4"><div style="font-size:.6rem;font-weight:700;color:var(--mks);text-transform:uppercase;margin-bottom:6px">Projected Month-End</div><div style="font-size:1.1rem;font-weight:800;color:${projCol}">${fmtRp(projRev)}</div><div style="font-size:.7rem;font-weight:800;color:${projCol};margin-top:2px">${projPct}% of target</div><div style="font-size:.6rem;color:var(--txt3);margin-top:3px">${reqPace>0?'Need '+fmtRp(reqPace)+'/day · ':''} ${daysLeft} days left</div></div></div></div>`;
 }
 
 // ── Business tab ──────────────────────────────────────────────────────────────
