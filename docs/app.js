@@ -560,7 +560,7 @@ function renderSO(){
   const _dv=(d,k)=>(getSummary(d)[k]||0)/1e6, _dim=c=>_sel&&_sel!==c?.35:1;
   if(charts.rep)charts.rep.destroy();
   charts.rep=new Chart(document.getElementById('ch-rep'),{type:'bar',data:{labels:_md.map(fmtD),datasets:[
-    ...(company!=='MKS'?[{label:'MKU',data:_md.map(d=>_dv(d,'mku_rev')),backgroundColor:_md.map(d=>`rgba(14,116,144,${_dim(d)})`),borderRadius:2}]:[]),
+    ...(company!=='MKS'?[{label:'MKU',data:_md.map(d=>_dv(d,'mku_rev')),backgroundColor:_md.map(d=>`rgba(220,38,38,${_dim(d)})`),borderRadius:2}]:[]),
     ...(company!=='MKU'?[{label:'MKS',data:_md.map(d=>_dv(d,'mks_rev')),backgroundColor:_md.map(d=>`rgba(37,99,235,${_dim(d)})`),borderRadius:2}]:[])]},
     options:{responsive:true,maintainAspectRatio:false,onClick:(e,els)=>{if(els.length)setDate(_md[els[0].index]);},
       scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>v+'M'}}},
