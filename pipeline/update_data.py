@@ -199,8 +199,9 @@ def compress_del(mku_list, mks_list):
         by_area[a]["t"]+=1
         if r.get("ket")=="FULFILLED": by_area[a]["ok"]+=1
     issues=[r for r in all_del if r.get("ket")=="UNFULFILLED"]
-    return {"tot":len(all_del),
-        "ful":sum(1 for r in all_del if r.get("ket")=="FULFILLED"),
+    ok=lambda l:sum(1 for r in l if r.get("ket")=="FULFILLED")
+    return {"tot":len(all_del),"ful":ok(all_del),
+        "mku_tot":len(mku_list),"mku_ok":ok(mku_list),"mks_tot":len(mks_list),"mks_ok":ok(mks_list),
         "by_area":by_area,"issues":issues,
         "lost_rev":int(sum(r.get("revenue",0) for r in issues))}
 

@@ -210,3 +210,6 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .attn.ok{background:var(--grn-l);border-color:var(--grn)}
 .attn-t{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--org)}.attn.ok .attn-t{color:var(--grn)}
 .attn a{cursor:pointer;color:var(--txt)}.attn a:hover{text-decoration:underline}
+.stk-tools{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+.stk-tools input,.stk-tools select{font:inherit;font-size:.72rem;padding:7px 11px;border:1px solid var(--border);border-radius:8px;background:var(--white);color:var(--txt)}
+.stk-tools input{flex:1;min-width:180px}

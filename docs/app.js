@@ -223,13 +223,13 @@ function getDelStats(){
          if(r.ket==='FULFILLED')by_area[a].ok+=1;
       });
     } else {
-       if(ds && ds.del_so !== undefined){
+       if(dd.mku_tot!==undefined){            // per-company lines (stored from Dec 18 on)
+         if(company!=='MKS'){tot+=dd.mku_tot;ful+=dd.mku_ok;}
+         if(company!=='MKU'){tot+=dd.mks_tot;ful+=dd.mks_ok;}
+       } else if(company==='ALL'){tot+=dd.tot||0;ful+=dd.ful||0;}
+       else if(ds && ds.del_so !== undefined){  // older days have no company split of lines: fall back to orders
          if (company === 'MKU') { tot += ds.mku_del_so||0; ful += ds.mku_full_so||0; }
-         else if (company === 'MKS') { tot += ds.mks_del_so||0; ful += ds.mks_full_so||0; }
-         else { tot += ds.del_so||0; ful += ds.full_so||0; }
-       } else {
-         if(company==='ALL'||company==='MKU'){tot+=(dd.mku_tot||0);ful+=(dd.mku_ok||0);}
-         if(company==='ALL'||company==='MKS'){tot+=(dd.mks_tot||0);ful+=(dd.mks_ok||0);}
+         else { tot += ds.mks_del_so||0; ful += ds.mks_full_so||0; }
        }
        Object.entries(dd.by_area||{}).forEach(([a,v])=>{if(!by_area[a])by_area[a]={t:0,ok:0};by_area[a].t+=v.t;by_area[a].ok+=v.ok;});
     }
@@ -501,17 +501,63 @@ function renderTarget(){
   }
 }
 
+// ── shared helpers for the Orders / Reps / Delivery / Business tabs ──
+const MONTH_EN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const normRep=n=>String(n||'').toLowerCase().replace(/\s*\((gt|mt)\)/g,'').replace(/\s+/g,' ').trim();
+const kpi=(label,val,sub,cls,click)=>`<div class="kpi-card ${cls||'c-gray'}"${click?` style="cursor:pointer" onclick="${click}"`:''}><div class="kpi-label">${label}</div><div class="kpi-value ${(cls||'').replace('c-','')}">${val}</div><div class="kpi-sub">${sub||''}</div></div>`;
+// customers who bought last month but not (yet) this month — from customers.js (annual history)
+let _custLoading=false;
+function ensureCust(redraw){if(!_CUST&&!_custLoading){_custLoading=true;loadCustomers(redraw);}}
+function lapsedInfo(){
+  if(typeof _CUST==='undefined'||!_CUST)return null;
+  const ck=(activeDate==='ALL'?RAW.latest:activeDate).slice(0,7), mi=parseInt(ck.slice(5,7))-1;
+  if(mi<1)return null;
+  const cur=MONTH_EN[mi],prev=MONTH_EN[mi-1],byRep={},list=[];
+  Object.entries(_CUST.by_rep||{}).forEach(([rep,r])=>Object.values(r.customers||{}).forEach(c=>{
+    if(company!=='ALL'&&c.division!==(company==='MKU'?'MKU Bali':'MKS Bali'))return;
+    if((c.monthly[prev]||0)>0&&!(c.monthly[cur]||0)>0){
+      const k=normRep(rep),b=byRep[k]||(byRep[k]={n:0,rp:0});b.n++;b.rp+=c.monthly[prev];
+      list.push({name:c.name,rep,area:(c.area||'').replace(/\s+/g,' '),group:c.group,prev:c.monthly[prev],last:c.last_month});
+    }}));
+  list.sort((a,b)=>b.prev-a.prev);
+  return{cur,prev,byRep,list,total:list.reduce((s,x)=>s+x.prev,0),inProgress:ck===RAW.latest.slice(0,7)};
+}
+// share of the month's working days already elapsed (for target pace)
+function monthPace(d0){
+  const d=d0||(activeDate==='ALL'?RAW.latest:activeDate),mk=d.slice(0,7),y=+mk.slice(0,4),m=+mk.slice(5,7);
+  const end=new Date(y,m,0).toISOString().slice(0,10),tot=_workDays(mk+'-01',end);
+  return tot>0?Math.min(1,_workDays(mk+'-01',d)/tot):1;
+}
+function repTargets(){
+  const d=activeDate==='ALL'?RAW.latest:activeDate,t=((((RAW.months[d.slice(0,7)]||{}).targets_by_date||{})[d])||{}),out={};
+  const add=(n,tg,ac)=>{const k=normRep(n),x=out[k]||(out[k]={tg:0,ac:0});x.tg+=tg||0;x.ac+=ac||0;};
+  (t.area_targets||[]).forEach(r=>add(r.sales,(r.food_target||0)+(r.bev_target||0)+(r.bakery_target||0),(r.food_ach||0)+(r.bev_ach||0)+(r.bakery_ach||0)));
+  (t.nestle_areas||[]).forEach(r=>add(r.sales,r.target,r.achievement));
+  return out;
+}
+
 function renderSO(){
   const agg=getAggSummary();
   const isFullDay=isFull(activeDate);
   document.getElementById('so-co-lbl').textContent=company==='ALL'?'All':company;
 
-  const divMapSO={};RAW.so.forEach(r=>{divMapSO[r.sales]=r.division;});
-  const rS=Object.entries(agg.rep_rev)
-    .filter(([n])=>{if(company==='ALL')return true;const div=divMapSO[n];if(div)return div===(company==='MKU'?'MKU Bali':'MKS Bali');return true;})
-    .sort((a,b)=>b[1]-a[1]).slice(0,12);
+  const _topP=Object.entries(agg.prod_rev).sort((x,y)=>y[1]-x[1])[0], _nd=(activeDate==='ALL'?RAW.dates:[activeDate]).length||1;
+  document.getElementById('so-kpis').innerHTML=
+    kpi('Sales',fmtRp(agg.rev),(activeDate==='ALL'?_nd+' days · ':'')+(company==='ALL'?'MKU + MKS':company),'c-mks')+
+    kpi('Per day',fmtRp(agg.rev/_nd),'average','c-grn')+
+    kpi('Order lines',agg.cnt.toLocaleString(),'SO lines invoiced','c-gray')+
+    kpi('Customers',agg.cust_cnt.toLocaleString(),agg.cust_cnt?fmtRp(agg.rev/agg.cust_cnt)+' each':'','c-gray')+
+    kpi('Top product',_topP?fmtRp(_topP[1]):'—',_topP?esc(_topP[0].length>30?_topP[0].slice(0,29)+'…':_topP[0]):'','c-pur');
+  // daily trend: whole month, selected day highlighted, MKU/MKS stacked
+  const _md=RAW.dates||[], _sel=activeDate==='ALL'?null:activeDate;
+  const _dv=(d,k)=>(getSummary(d)[k]||0)/1e6, _dim=c=>_sel&&_sel!==c?.35:1;
   if(charts.rep)charts.rep.destroy();
-  charts.rep=new Chart(document.getElementById('ch-rep'),{type:'bar',data:{labels:rS.map(([n])=>n),datasets:[{data:rS.map(([,v])=>v),backgroundColor:rS.map((_,i)=>i===0?'#2563eb':i<3?'#93b4f8':'#c7d8fc'),borderRadius:6}]},options:{indexAxis:'y',...COPTS,plugins:{legend:{display:false}},scales:{x:{...COPTS.scales.x,ticks:{...COPTS.scales.x.ticks,callback:v=>v>=1e6?(v/1e6).toFixed(0)+'M':v}},y:{...COPTS.scales.y,grid:{display:false}}}}});
+  charts.rep=new Chart(document.getElementById('ch-rep'),{type:'bar',data:{labels:_md.map(fmtD),datasets:[
+    ...(company!=='MKS'?[{label:'MKU',data:_md.map(d=>_dv(d,'mku_rev')),backgroundColor:_md.map(d=>`rgba(14,116,144,${_dim(d)})`),borderRadius:2}]:[]),
+    ...(company!=='MKU'?[{label:'MKS',data:_md.map(d=>_dv(d,'mks_rev')),backgroundColor:_md.map(d=>`rgba(37,99,235,${_dim(d)})`),borderRadius:2}]:[])]},
+    options:{responsive:true,maintainAspectRatio:false,onClick:(e,els)=>{if(els.length)setDate(_md[els[0].index]);},
+      scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>v+'M'}}},
+      plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}},tooltip:{callbacks:{label:c=>c.dataset.label+': Rp '+c.parsed.y.toFixed(1)+'M'}}}}});
 
   const pS=Object.entries(agg.prod_rev).sort((a,b)=>b[1]-a[1]).slice(0,10);
   if(charts.prod)charts.prod.destroy();
@@ -562,7 +608,6 @@ function renderDel(){
 
   if(stats.tot===0&&!isFullDay){
     document.getElementById('del-kpis').innerHTML=`<div class="kpi-card c-gray" style="grid-column:span 5"><div class="kpi-icon gray">🕐</div><div class="kpi-label">Delivery</div><div class="kpi-value" style="font-size:1rem">Awaiting end-of-day files</div><div class="kpi-sub">Send MKU & MKS delivery reports</div></div>`;
-    document.getElementById('tbl-bs').innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--txt3);padding:20px">No delivery data</td></tr>';
     document.getElementById('tbl-del').innerHTML='<tr><td colspan="8" style="text-align:center;color:var(--txt3);padding:20px">No delivery data</td></tr>';
     return;
   }
@@ -580,21 +625,21 @@ function renderDel(){
     }
   }
 
-  const _dLost=getLost().reduce((s,l)=>s+l.lost,0);
-  document.getElementById('del-kpis').innerHTML=`
-    <div class="kpi-card c-grn"><div class="kpi-icon grn">✅</div><div class="kpi-label">Total Deliveries</div><div class="kpi-value">${stats.tot}</div><div class="kpi-sub">Dispatched</div></div>
-    <div class="kpi-card c-grn"><div class="kpi-icon grn">📦</div><div class="kpi-label">Fulfilled</div><div class="kpi-value grn">${stats.ful}</div><div class="kpi-sub">${pct(stats.ful,stats.tot)}% rate</div></div>
-    <div class="kpi-card ${stats.unf>0?'c-bad':'c-grn'}"><div class="kpi-icon ${stats.unf>0?'bad':'grn'}">🚫</div><div class="kpi-label">Unfulfilled</div><div class="kpi-value ${stats.unf>0?'bad':''}">${stats.unf}</div><div class="kpi-sub">Not delivered</div></div>
-    <div class="kpi-card ${_dLost>0?'c-bad':'c-gray'}"><div class="kpi-icon ${_dLost>0?'bad':'gray'}">💸</div><div class="kpi-label">Lost sales</div><div class="kpi-value ${_dLost>0?'bad':''}" style="font-size:1rem">${fmtRp(_dLost)}</div><div class="kpi-sub">${stats.unf} unfulfilled</div></div>
-    <div class="kpi-card c-gray"><div class="kpi-icon gray">🏢</div><div class="kpi-label">Areas Served</div><div class="kpi-value">${Object.keys(stats.by_area).length}</div><div class="kpi-sub">Unique areas</div></div>`;
-
-  const aS=Object.entries(stats.by_area).sort((a,b)=>b[1].t-a[1].t);
-  if(charts.delArea)charts.delArea.destroy();
-  charts.delArea=new Chart(document.getElementById('ch-del-area'),{type:'bar',data:{labels:aS.map(([n])=>n.length>16?n.slice(0,15)+'…':n),datasets:[{label:'Fulfilled',data:aS.map(([,v])=>v.ok),backgroundColor:'#6ee7b7',borderRadius:4,stack:'a'},{label:'Unfulfilled',data:aS.map(([,v])=>v.t-v.ok),backgroundColor:'#fca5a5',borderRadius:4,stack:'a'}]},options:{...COPTS,scales:{...COPTS.scales,x:{...COPTS.scales.x,stacked:true},y:{...COPTS.scales.y,stacked:true}}}});
-
-  const bsI=del.filter(r=>r.ket==='UNFULFILLED').sort((a,b)=>(b.diff||0)-(a.diff||0));
-  document.getElementById('del-bs-lbl').textContent=bsI.length+' issues';
-  document.getElementById('tbl-bs').innerHTML=`<thead><tr><th>Customer</th><th>Sales</th><th>Product</th><th class="num">Qty</th><th>Status</th><th>Area</th><th>Co</th></tr></thead><tbody>${bsI.length?bsI.map(r=>`<tr><td style="font-weight:600;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.customer||'—'}</td><td style="font-size:.68rem;color:var(--txt2)">${r.sales||'—'}</td><td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.68rem" title="${getProdName(r.product)}">${getProdName(r.product)}</td><td class="num">${fmtQ(r.qty_bs||0)} ${r.unit||''}</td><td><span class="badge b-red">UNFULFILLED</span></td><td style="font-size:.68rem">${r.area||'—'}</td><td><span class="badge ${r.co==='MKU'?'b-mku':'b-mks'}">${r.co||'—'}</span></td></tr>`).join(''):'<tr><td colspan="7" style="text-align:center;color:var(--txt3);padding:12px">✅ No issues</td></tr>'}</tbody>`;
+  const _L=getLost(), _dLost=_L.reduce((s,l)=>s+l.lost,0), _fp=pct(stats.ful,stats.tot);
+  document.getElementById('del-kpis').innerHTML=
+    kpi('Delivery lines',stats.tot.toLocaleString(),'dispatched','c-gray')+
+    kpi('Fully sent',_fp+'%',stats.ful.toLocaleString()+' lines',_fp<95?'c-bad':'c-grn')+
+    kpi('Short or missed',_L.length.toLocaleString(),_L.filter(l=>l.full).length+' not sent at all',_L.length?'c-bad':'c-grn')+
+    kpi('Lost sales',fmtRp(_dLost),'see why →',_dLost>0?'c-bad':'c-gray',"switchTab('lost')")+
+    kpi('Areas',Object.keys(stats.by_area).length,'served','c-gray');
+  // areas ranked by missed lines
+  const aS=Object.entries(stats.by_area).map(([n,v])=>({n:n.replace(/\s+/g,' '),t:v.t,m:v.t-v.ok})).sort((a,b)=>b.m-a.m||b.t-a.t), mx=Math.max(...aS.map(x=>x.t),1);
+  document.getElementById('del-area-list').innerHTML=aS.map(x=>`<div style="display:grid;grid-template-columns:minmax(0,1.5fr) 1.3fr 92px;gap:10px;align-items:center;padding:5px 0;font-size:.72rem"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(x.n)}">${esc(x.n)}</span><span style="display:flex;height:7px;border-radius:4px;background:var(--bg);overflow:hidden"><span style="width:${(x.t-x.m)/mx*100}%;background:var(--grn);opacity:.55"></span><span style="width:${x.m/mx*100}%;background:var(--bad)"></span></span><span style="text-align:right;color:var(--txt2)"><strong style="color:${x.m?'var(--bad)':'var(--grn)'}">${x.m}</strong> of ${x.t} · ${pct(x.t-x.m,x.t)}%</span></div>`).join('')||'<div style="padding:14px 0;color:var(--txt3)">No delivery data</div>';
+  // daily fulfilment line (both companies; stored per day as lines sent / lines)
+  const _dd=(RAW.dates||[]).filter(d=>((RAW.months[d.slice(0,7)].delivery_by_date||{})[d]||{}).tot>0);
+  if(charts.delDay)charts.delDay.destroy();
+  charts.delDay=new Chart(document.getElementById('ch-del-day'),{type:'line',data:{labels:_dd.map(fmtD),datasets:[{data:_dd.map(d=>{const x=RAW.months[d.slice(0,7)].delivery_by_date[d];return Math.round(x.ful/x.tot*1000)/10;}),borderColor:'#059669',backgroundColor:'rgba(5,150,105,.08)',fill:true,tension:.3,pointRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y+'% fully sent'}}},scales:{y:{suggestedMin:80,suggestedMax:100,ticks:{callback:v=>v+'%'}},x:{grid:{display:false}}}}});
 
   document.getElementById('del-count-lbl').textContent=stats.tot+' lines';
   if(isFullDay){
@@ -605,89 +650,40 @@ function renderDel(){
 }
 
 function renderReps(){
-  const agg=getAggSummary();
-  document.getElementById('reps-lbl').textContent=(company==='ALL'?'All':company)+(activeDate==='ALL'?' · All days':' · '+fmtD(activeDate));
-  const _HIDE_REPS=new Set(['Management Bali','Sales Retail','NP5','Unknown']);
-  const reps=Object.entries(agg.rep_rev).filter(([n])=>!_HIDE_REPS.has(n)).sort((a,b)=>b[1]-a[1]);
-  const max=reps[0]?.[1]||1;
+  ensureCust(renderReps);
+  const agg=getAggSummary(), dates=activeDate==='ALL'?RAW.dates:[activeDate], nd=dates.length||1;
+  document.getElementById('reps-lbl').textContent=(company==='ALL'?'All':company)+(activeDate==='ALL'?' · '+nd+' days':' · '+fmtD(activeDate));
+  const HIDE=new Set(['Management Bali','Sales Retail','NP5','Unknown']);
+  const reps=Object.entries(agg.rep_rev).filter(([n])=>!HIDE.has(n)).sort((a,b)=>b[1]-a[1]);
+  const total=reps.reduce((s,[,v])=>s+v,0), max=reps[0]?.[1]||1;
   const divMap={};RAW.so.forEach(r=>{divMap[r.sales]=r.division;});
-
-  // Day-over-day growth: get previous date's rep_rev
-  const _rd=(RAW.dates||[]).slice().sort();
-  const _ri=activeDate==='ALL'?_rd.length-1:_rd.indexOf(activeDate);
-  const _prevD=_ri>0?_rd[_ri-1]:null;
-  const _prevRR=_prevD?getSummary(_prevD).rep_rev:{};
-
-  // Dropped-off customers: seen previously, not in today's SO
-  const todayCusts=new Set(RAW.so.map(r=>r.customer));
-  const prevCustsByRep={};
-  (_rd.filter(d=>d!==RAW.latest)).forEach(d=>{
-    const s=getSummary(d);
-    Object.entries(s.cust||{}).forEach(([c,v])=>{
-      if(!prevCustsByRep[v.sales])prevCustsByRep[v.sales]={};
-      if(!prevCustsByRep[v.sales][c]||prevCustsByRep[v.sales][c].lastSeen<d)
-        prevCustsByRep[v.sales][c]={lastSeen:d,rev:v.rev};
-    });
-  });
-
-  // Insight banner
-  const _rInsEl=document.getElementById('reps-insight');
-  if(_rInsEl){
-    const topRep=reps[0];
-    const belowYest=reps.filter(([n,rev])=>_prevD&&(_prevRR[n]||0)>0&&rev<_prevRR[n]).length;
-    const droppedCount=reps.filter(([n])=>Object.entries(prevCustsByRep[n]||{}).some(([c])=>!todayCusts.has(c))).length;
-    _rInsEl.innerHTML=`<div style="background:var(--bg);border:1px solid var(--bdr);border-radius:10px;padding:10px 16px;margin-bottom:12px;font-size:.75rem;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
-      <span>🏆 <strong>Top rep:</strong> ${topRep?topRep[0]+' · '+fmtRp(topRep[1]):'—'}</span>
-      ${belowYest>0?`<span style="color:var(--bad)">📉 <strong>${belowYest} rep${belowYest>1?'s':''}</strong> below yesterday</span>`:'<span style="color:var(--grn)">📈 All reps up vs yesterday</span>'}
-      ${droppedCount>0?`<span style="color:var(--org)">⚠️ <strong>${droppedCount} rep${droppedCount>1?'s':''}</strong> with dropped customers</span>`:'<span style="color:var(--grn)">✅ No dropped customers</span>'}
-    </div>`;
-  }
-
-  document.getElementById('tbl-reps').innerHTML=`<thead><tr>
-    <th>#</th><th>Rep</th><th>Div</th>
-    <th class="num">Revenue</th>
-    <th class="num">Daily &plusmn;</th>
-    <th class="num">Orders</th><th class="num">Customers</th>
-    <th>Biggest Customer</th><th>⚠ Dropped Off</th>
-    <th style="width:80px">vs Top</th>
-  </tr></thead><tbody>${reps.map(([n,rev],i)=>{
-    const div=divMap[n]||'—';
-    let orders=0;const custRevMap={};
-    (activeDate==='ALL'?RAW.dates:[activeDate]).forEach(d=>{
-      const s=getSummary(d);
-      Object.entries(s.cust||{}).forEach(([c,v])=>{if(v.sales===n){orders+=v.so;custRevMap[c]=(custRevMap[c]||0)+v.rev;}});
-    });
-    const custList=Object.entries(custRevMap).sort((a,b)=>b[1]-a[1]);
-    const biggest=custList[0];
-    const droppedList=Object.entries(prevCustsByRep[n]||{})
-      .filter(([c])=>!todayCusts.has(c))
-      .sort((a,b)=>b[1].rev-a[1].rev);
-    const dropped=droppedList[0];
-    // Growth vs previous date
-    const prevRev=_prevRR[n]||0;
-    let growthHtml='<span style="color:var(--txt3);font-size:.65rem">—</span>';
-    if(_prevD&&prevRev>0){
-      const diff=rev-prevRev,gPct=Math.round(diff/prevRev*100);
-      const gPctCap=Math.min(Math.abs(gPct),999)*(gPct>=0?1:-1);
-      const col=gPct>0?'var(--grn)':gPct<0?'var(--bad)':'var(--txt3)';
-      const arrow=gPct>0?'▲':gPct<0?'▼':'';
-      growthHtml=`<div style="font-weight:700;color:${col};font-size:.78rem;white-space:nowrap">${arrow} ${Math.abs(gPctCap)}%${Math.abs(gPct)>999?'+':''}</div><div style="font-size:.6rem;color:var(--txt3)">${diff>0?'+':''}${fmtRp(diff)}</div>`;
-    } else if(_prevD&&prevRev===0&&rev>0){
-      growthHtml=`<div style="font-weight:700;color:var(--grn);font-size:.72rem">🆕 New</div>`;
-    }
-    return`<tr>
-      <td style="font-weight:700">${i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1}</td>
-      <td style="font-weight:700;color:${i===0?'var(--mks)':'var(--txt)'}">${n}</td>
-      <td><span class="badge ${div==='MKU Bali'?'b-mku':'b-mks'}">${div==='MKU Bali'?'MKU':div==='MKS Bali'?'MKS':'—'}</span></td>
-      <td class="num" style="font-weight:700;color:var(--mks)">${fmtRp(rev)}</td>
-      <td class="num">${growthHtml}</td>
-      <td class="num">${orders||'—'}</td>
-      <td class="num">${custList.length||'—'}</td>
-      <td style="font-size:.65rem;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${biggest?`<span style="font-weight:600">${biggest[0]}</span><br><span style="color:var(--txt3)">${fmtRp(biggest[1])}</span>`:'—'}</td>
-      <td style="font-size:.65rem;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${dropped?`<span style="color:var(--bad);font-weight:600">⚠ ${dropped[0]}</span><br><span style="color:var(--txt3);font-size:.58rem">last ${fmtD(dropped[1].lastSeen)}</span>`:'<span style="color:var(--grn);font-size:.63rem">✓ all active</span>'}</td>
-      <td><div class="pb"><div class="pb-fill" style="width:${Math.round(rev/max*100)}%;background:${i===0?'var(--mks)':i<3?'#93b4f8':'#c7d8fc'}"></div></div></td>
-    </tr>`;
-  }).join('')}</tbody>`;
+  const tg=repTargets(), pace=monthPace(), lp=lapsedInfo();
+  // per-rep customers / orders in the selected period
+  const stat={};
+  dates.forEach(d=>Object.entries(getSummary(d).cust||{}).forEach(([c,v])=>{const s=stat[v.sales]||(stat[v.sales]={o:0,c:{}});s.o+=v.so;s.c[c]=(s.c[c]||0)+v.rev;}));
+  // day-over-day only makes sense for a single selected day
+  const di=(RAW.dates||[]).indexOf(activeDate), prev=activeDate!=='ALL'&&di>0?getSummary(RAW.dates[di-1]).rep_rev:null;
+  const behind=reps.filter(([n])=>{const t=tg[normRep(n)];return t&&t.tg>0&&t.ac/t.tg<pace-.15;}).length;
+  document.getElementById('reps-insight').innerHTML=`<div class="attn ${behind||(lp&&lp.list.length)?'':'ok'}" style="margin:0 0 12px">
+    <span class="attn-t">Reps</span>
+    <span><strong>${reps[0]?esc(reps[0][0]):'—'}</strong> leads with ${reps[0]?fmtRp(reps[0][1]):'—'} (${total?pct(reps[0]?.[1]||0,total):0}% of total)</span>
+    <span><strong>${behind}</strong> rep${behind===1?'':'s'} more than 15 pts behind month pace (${Math.round(pace*100)}%)</span>
+    ${lp?`<span><strong>${lp.list.length}</strong> customers bought in ${lp.prev} but not ${lp.inProgress?'yet in ':'in '}${lp.cur} · ${fmtRp(lp.total)}</span>`:''}</div>`;
+  document.getElementById('tbl-reps').innerHTML=`<thead><tr><th>#</th><th>Rep</th><th>Co</th><th class="num">Sales</th><th style="width:90px"></th><th class="num">Share</th><th class="num">${prev?'vs yesterday':'Per day'}</th><th class="num">Target</th><th class="num">Customers</th><th class="num">Not ordered ${lp?'in '+lp.cur:''}</th><th>Biggest customer</th></tr></thead><tbody>${reps.map(([n,rev],i)=>{
+    const div=divMap[n]||'',s=stat[n]||{o:0,c:{}},cl=Object.entries(s.c).sort((a,b)=>b[1]-a[1]),big=cl[0];
+    const t=tg[normRep(n)],tp=t&&t.tg>0?t.ac/t.tg:null,l=lp&&lp.byRep[normRep(n)];
+    const tcol=tp==null?'var(--txt3)':tp>=pace?'var(--grn)':tp>=pace-.15?'var(--org)':'var(--bad)';
+    let mid=fmtRp(rev/nd);
+    if(prev){const p=prev[n]||0;mid=p>0?`<span style="color:var(${rev>=p?'--grn':'--bad'});font-weight:700">${rev>=p?'▲':'▼'} ${Math.min(Math.abs(Math.round((rev-p)/p*100)),999)}%</span>`:'new';}
+    return`<tr><td style="font-weight:700;color:var(--txt3)">${i+1}</td><td style="font-weight:700">${esc(n)}</td>
+      <td>${div?`<span class="badge ${div==='MKU Bali'?'b-mku':'b-mks'}">${div==='MKU Bali'?'MKU':'MKS'}</span>`:'—'}</td>
+      <td class="num" style="font-weight:700">${fmtRp(rev)}</td>
+      <td><div class="pb"><div class="pb-fill" style="width:${Math.round(rev/max*100)}%;background:${div==='MKU Bali'?'var(--mku)':'var(--mks)'}"></div></div></td>
+      <td class="num">${total?pct(rev,total):0}%</td><td class="num">${mid}</td>
+      <td class="num" style="font-weight:700;color:${tcol}" title="${tp==null?'No target':fmtRp(t.ac)+' of '+fmtRp(t.tg)+' · month pace '+Math.round(pace*100)+'%'}">${tp==null?'—':Math.round(tp*100)+'%'}</td>
+      <td class="num">${cl.length||'—'}</td>
+      <td class="num">${l?`<span style="color:var(--org);font-weight:700">${l.n}</span> <span style="color:var(--txt3);font-size:.62rem">${fmtRp(l.rp)}</span>`:lp?'—':'…'}</td>
+      <td style="font-size:.68rem;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${big?`<span style="font-weight:600">${esc(big[0])}</span> <span style="color:var(--txt3)">${fmtRp(big[1])}</span>`:'—'}</td></tr>`;}).join('')}</tbody>`;
 }
 
 function renderStock(f){
@@ -733,18 +729,20 @@ function renderStock(f){
 
   let filtered=stk;
   filtered=stockFilter==='all'?stk.filter(s=>s.st!=='idle'):stk.filter(s=>s.st===stockFilter);
-  // sort by lost revenue first, then state
-  filtered.sort((a,b)=>{
-    if(b.lostRev !== a.lostRev) return b.lostRev - a.lostRev;
-    const m = {'out':0,'critical':1,'low':2,'ok':3,'dead':4,'idle':5};
-    return m[a.st]-m[b.st];
-  });
-  
+  const _q=(document.getElementById('stk-q')||{}).value||'', _so=(document.getElementById('stk-sort')||{}).value||'lost';
+  if(_q.trim()){const q=_q.trim().toLowerCase();filtered=filtered.filter(s=>((s.name||s.n||'')+' '+(s.code||s.c||'')).toLowerCase().includes(q));}
+  const _av=s=>s.avg3m??s.avg3??s.a??0, _cv=s=>(s.saldo||0)<=0?-1:((s.buf||0)>0?s.buf:1e9);
+  const _ord={'out':0,'critical':1,'low':2,'ok':3,'dead':4,'idle':5};
+  filtered.sort(_so==='cover'?(a,b)=>_cv(a)-_cv(b):_so==='sales'?(a,b)=>_av(b)-_av(a):_so==='name'?(a,b)=>(a.name||'').localeCompare(b.name||''):
+    (a,b)=>(b.lostRev-a.lostRev)||(_ord[a.st]-_ord[b.st])||(_av(b)-_av(a)));
+  const _cap=150, _total=filtered.length; filtered=filtered.slice(0,_cap);
+
   document.getElementById('sg').innerHTML=filtered.map(s=>{
     let stl = s.st==='dead' ? 'background:var(--bg);border:1px solid #94a3b8;' : '';
     let lrHtml = s.lostRev > 0 ? `<div style="font-size:.65rem;color:var(--bad);margin-top:4px;font-weight:700">Lost: ${fmtRp(s.lostRev)}</div>` : '';
-    return `<div class="si ${s.st}" style="${stl}"><div class="si-code">${s.code||s.c||''}${company==='ALL'?' · <b>'+s.co+'</b>':''}</div><div class="si-name">${s.name||s.n||''}</div>${lrHtml}<div class="si-bottom"><div class="si-qty ${s.st}">${(s.saldo||s.s||0)<=0?'0':fmtQ(s.saldo||s.s||0)}<span style="font-size:.6rem;font-weight:400;margin-left:2px">${s.unit||s.u||''}</span></div><div class="si-days ${s.st}">${s.st==='dead'?'DEAD':(s.saldo||s.s||0)<=0?'OUT':(s.buf||s.bf||0)>0?fmtQ(s.buf||s.bf||0)+'d':'—'}</div></div></div>`;
+    return `<div class="si ${s.st}" style="${stl}"><div class="si-code">${s.code||s.c||''}${company==='ALL'?' · <b>'+s.co+'</b>':''}</div><div class="si-name">${s.name||s.n||''}</div>${lrHtml}${_av(s)>0?`<div style="font-size:.6rem;color:var(--txt3);margin:-4px 0 6px">sells ~${fmtQ(_av(s))}/mo</div>`:''}<div class="si-bottom"><div class="si-qty ${s.st}">${(s.saldo||s.s||0)<=0?'0':fmtQ(s.saldo||s.s||0)}<span style="font-size:.6rem;font-weight:400;margin-left:2px">${s.unit||s.u||''}</span></div><div class="si-days ${s.st}">${s.st==='dead'?'DEAD':(s.saldo||s.s||0)<=0?'OUT':(s.buf||s.bf||0)>0?fmtQ(s.buf||s.bf||0)+'d':'—'}</div></div></div>`;
   }).join('')||'<p style="color:var(--txt3);padding:20px;font-size:.75rem">No items.</p>';
+  if(_total>_cap)document.getElementById('sg').insertAdjacentHTML('beforeend',`<p style="grid-column:1/-1;text-align:center;color:var(--txt3);font-size:.7rem;padding:10px">Showing ${_cap} of ${_total} — search or pick a filter to narrow down</p>`);
 }
 
 // ── Lost sales ── one formula: (ordered − shipped) × unit price, per delivery line (pipeline: make_lost)
@@ -998,22 +996,25 @@ function renderBusiness(){
       const rows=Object.values(areas).sort((a,b)=>b.total-a.total);
       const cols=months.slice(-3);
 
-      // Insight: total customers, active this month, dropped off
-      const allCusts=Object.values(CUSTOMERS.by_rep||{}).flatMap(r=>Object.values(r.customers||{}));
+      const allCusts=Object.values(_CUST.by_rep||{}).flatMap(r=>Object.values(r.customers||{}));
       const latestMon=months[months.length-1];
-      const prevMon=months[months.length-2];
-      const activeNow=allCusts.filter(c=>c.last_month===latestMon).length;
-      const droppedOff=allCusts.filter(c=>c.last_month&&c.last_month!==latestMon&&c.monthly[prevMon]>0).length;
-      const topCust=allCusts.sort((a,b)=>b.total-a.total)[0];
-
-      el1.innerHTML=`
-      <div style="background:var(--bg);border:1px solid var(--bdr);border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;gap:24px;flex-wrap:wrap;font-size:.75rem">
-        <span>👥 <strong>${allCusts.length}</strong> total customers</span>
-        <span style="color:var(--grn)">✅ <strong>${activeNow}</strong> active in ${latestMon}</span>
-        ${droppedOff>0?`<span style="color:var(--bad)">⚠️ <strong>${droppedOff}</strong> dropped off vs last month</span>`:''}
-        ${topCust?`<span>🏆 Top: <strong>${topCust.name}</strong> · ${fmtRp(topCust.total)}</span>`:''}
+      const activeNow=allCusts.filter(c=>(c.monthly[latestMon]||0)>0).length;
+      const lp=lapsedInfo(), srt=[...allCusts].sort((a,b)=>b.total-a.total), gt=srt.reduce((s,c)=>s+c.total,0);
+      const n20=Math.max(1,Math.round(srt.length*.2)), p20=gt>0?Math.round(srt.slice(0,n20).reduce((s,c)=>s+c.total,0)/gt*100):0;
+      // current month is partial: project it at the pace of working days so far, so it compares fairly with full months
+      const pace=monthPace(RAW.latest), inProg=MONTH_EN[+RAW.latest.slice(5,7)-1]===latestMon, f=inProg&&pace>0?1/pace:1;
+      el1.innerHTML=`<div class="kpi-strip n4" style="margin-bottom:14px">
+        ${kpi('Customers',allCusts.length.toLocaleString(),'<b>'+activeNow+'</b> ordered in '+latestMon,'c-mks')}
+        ${lp?kpi('Not ordered '+(lp.inProgress?'yet ':'')+'in '+lp.cur,lp.list.length.toLocaleString(),'bought in '+lp.prev+' · '+fmtRp(lp.total),'c-org',"document.getElementById('biz-lapsed').scrollIntoView({behavior:'smooth'})"):''}
+        ${kpi('Top 20% of customers',p20+'%','of this year\'s revenue · '+n20+' customers','c-pur')}
+        ${kpi('Best area',esc(rows[0]?rows[0].name.replace(/\s+/g,' '):'—'),rows[0]?fmtRp(rows[0].total)+' this year':'','c-grn')}
       </div>
-      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci grn">📍</div>Area Performance — Monthly Revenue</div></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Area</th><th>Div</th>${cols.map(m=>`<th class="num">${m.slice(0,3)}</th>`).join('')}<th class="num">Total</th><th>Trend</th></tr></thead><tbody>${rows.map(a=>{const vals=cols.map(m=>a.monthly[m]||0);const last=vals[vals.length-1],prev=vals[vals.length-2]||0;const trend=prev>0?Math.round((last-prev)/prev*100):0;const col=trend>0?'var(--grn)':trend<0?'var(--bad)':'var(--txt3)';const arrow=trend>0?'▲'+trend+'%':trend<0?'▼'+Math.abs(trend)+'%':'—';return`<tr><td style="font-weight:600;font-size:.7rem">${a.name}</td><td style="font-size:.63rem;color:var(--txt3)">${(a.division||'').replace(' Bali','')}</td>${vals.map(v=>`<td class="num">${fmtRp(v)}</td>`).join('')}<td class="num" style="font-weight:700">${fmtRp(a.total)}</td><td style="font-weight:700;color:${col};font-size:.7rem">${arrow}</td></tr>`;}).join('')}</tbody></table></div></div>`;
+      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci grn">📍</div>Area Performance — Monthly Revenue</div><span class="card-sub">${inProg?latestMon+' is partial · trend compares the projected month ('+Math.round(pace*100)+'% of working days done)':''}</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Area</th><th>Div</th>${cols.map((m,i)=>`<th class="num">${m.slice(0,3)}${inProg&&i===cols.length-1?' so far':''}</th>`).join('')}${inProg?'<th class="num">Projected</th>':''}<th class="num">Year</th><th class="num">Trend</th></tr></thead><tbody>${rows.map(a=>{const vals=cols.map(m=>a.monthly[m]||0);const last=vals[vals.length-1]*f,prev=vals[vals.length-2]||0;const trend=prev>0?Math.round((last-prev)/prev*100):0;const col=trend>0?'var(--grn)':trend<0?'var(--bad)':'var(--txt3)';const arrow=trend>0?'▲ '+trend+'%':trend<0?'▼ '+Math.abs(trend)+'%':'—';return`<tr><td style="font-weight:600;font-size:.7rem">${esc(a.name.replace(/\s+/g,' '))}</td><td style="font-size:.63rem;color:var(--txt3)">${(a.division||'').replace(' Bali','')}</td>${vals.map(v=>`<td class="num">${fmtRp(v)}</td>`).join('')}${inProg?`<td class="num" style="font-weight:600">${fmtRp(last)}</td>`:''}<td class="num" style="font-weight:700">${fmtRp(a.total)}</td><td class="num" style="font-weight:700;color:${col};font-size:.7rem">${arrow}</td></tr>`;}).join('')}</tbody></table></div></div>`;
+    }
+    // customers to call: bought last month, nothing this month
+    const elL=document.getElementById('biz-lapsed'), lpi=lapsedInfo();
+    if(elL&&lpi){
+      elL.innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">📞</div>Customers to follow up</div><span class="card-sub">Bought in ${lpi.prev}, not ${lpi.inProgress?'yet ':''}in ${lpi.cur} · top 25 of ${lpi.list.length}</span></div><div class="tbl-wrap" style="max-height:420px;overflow-y:auto"><table class="tbl"><thead><tr><th>Customer</th><th>Rep</th><th>Area</th><th>Segment</th><th class="num">${lpi.prev} sales</th></tr></thead><tbody>${lpi.list.slice(0,25).map(x=>`<tr><td style="font-weight:600">${esc(x.name)}</td><td>${esc(x.rep)}</td><td style="font-size:.66rem;color:var(--txt2)">${esc(x.area)}</td><td style="font-size:.66rem;color:var(--txt3)">${esc(x.group||'')}</td><td class="num" style="font-weight:700">${fmtRp(x.prev)}</td></tr>`).join('')}</tbody></table></div></div>`;
     }
     const el2=document.getElementById('biz-seg');
     if(el2&&_CUST){
