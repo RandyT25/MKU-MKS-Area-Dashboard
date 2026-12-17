@@ -115,12 +115,12 @@
   <!-- DELIVERY TAB -->
   <div class="tc" id="tc-delivery">
     <div id="del-insight"></div>
-    <div class="kpi-strip n5" id="del-kpis" style="margin-bottom:14px"></div>
+    <div class="kpi-strip n3" id="del-kpis" style="margin-bottom:14px"></div>
     <div class="g2">
-      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci grn">✅</div>Where deliveries fail</div><span class="card-sub">Most missed lines first</span></div><div id="del-area-list" style="max-height:330px;overflow-y:auto"></div></div>
+      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci grn">✅</div>Where deliveries fail</div><span class="card-sub">Most missed lines first</span></div><div id="del-area-list"></div></div>
       <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci mks">📈</div>Fulfilment per day</div><span class="card-sub">% of delivery lines fully sent</span></div><div class="chart-wrap" style="height:300px"><canvas id="ch-del-day"></canvas></div></div>
     </div>
-    <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci mks">🚚</div>All Deliveries</div><span class="card-sub" id="del-count-lbl"></span></div><div class="tbl-wrap" style="max-height:340px;overflow-y:auto"><table class="tbl" id="tbl-del"></table></div></div>
+    <details class="card" id="del-all"><summary class="card-hdr"><div class="card-title">Every delivery line</div><span class="card-sub" id="del-count-lbl"></span></summary><div class="tbl-wrap" style="max-height:340px;overflow-y:auto"><table class="tbl" id="tbl-del"></table></div></details>
   </div>
 
   <!-- REPS TAB -->

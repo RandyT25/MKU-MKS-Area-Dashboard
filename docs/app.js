@@ -608,6 +608,7 @@ function renderSO(){
   }
 }
 
+let delAreaAll=false;
 function renderDel(){
   const stats=getDelStats();
   const del=getDel(); // full rows for latest, issues-only for old
@@ -634,25 +635,25 @@ function renderDel(){
 
   const _L=getLost(), _dLost=_L.reduce((s,l)=>s+l.lost,0), _fp=pct(stats.ful,stats.tot);
   document.getElementById('del-kpis').innerHTML=
-    kpi('Delivery lines',stats.tot.toLocaleString(),'dispatched','c-gray')+
-    kpi('Fully sent',_fp+'%',stats.ful.toLocaleString()+' lines',_fp<95?'c-bad':'c-grn')+
+    kpi('Fully sent',_fp+'%',stats.ful.toLocaleString()+' of '+stats.tot.toLocaleString()+' lines · '+Object.keys(stats.by_area).length+' areas',_fp<95?'c-bad':'c-grn')+
     kpi('Short or missed',_L.length.toLocaleString(),_L.filter(l=>l.full).length+' not sent at all',_L.length?'c-bad':'c-grn')+
-    kpi('Lost sales',fmtRp(_dLost),'see why →',_dLost>0?'c-bad':'c-gray',"switchTab('lost')")+
-    kpi('Areas',Object.keys(stats.by_area).length,'served','c-gray');
+    kpi('Lost sales',fmtRp(_dLost),'see why →',_dLost>0?'c-bad':'c-gray',"switchTab('lost')");
   const _ws=Object.entries(stats.by_area).map(([n,v])=>({n:n.replace(/\s+/g,' '),m:v.t-v.ok,t:v.t})).sort((a,b)=>b.m-a.m), _tm=_ws.reduce((s,x)=>s+x.m,0);
-  document.getElementById('del-insight').innerHTML=`<p class="lead"><span class="${_fp>=95?'ok':'bad'}">${_fp}% of delivery lines</span> were fully sent. ${_ws[0]&&_ws[0].m?`<b>${esc(_ws[0].n)}</b> has the most misses (${_ws[0].m} of ${_ws[0].t} lines); the top 3 areas are ${pct(_ws.slice(0,3).reduce((s,x)=>s+x.m,0),_tm)}% of all misses.`:'No missed lines.'} ${_dLost>0?`Lost sales: <span class="bad">${fmtRp(_dLost)}</span>.`:''}</p>`;
+  document.getElementById('del-insight').innerHTML=`<p class="lead"><span class="${_fp>=95?'ok':'bad'}">${_fp}% of delivery lines</span> were fully sent. ${_ws[0]&&_ws[0].m?`<b>${esc(_ws[0].n)}</b> has the most misses (${_ws[0].m} of ${_ws[0].t} lines); the top 3 areas are ${pct(_ws.slice(0,3).reduce((s,x)=>s+x.m,0),_tm)}% of all misses.`:'No missed lines.'}</p>`;
   // areas ranked by missed lines
   const aS=Object.entries(stats.by_area).map(([n,v])=>({n:n.replace(/\s+/g,' '),t:v.t,m:v.t-v.ok})).sort((a,b)=>b.m-a.m||b.t-a.t), mx=Math.max(...aS.map(x=>x.t),1);
-  document.getElementById('del-area-list').innerHTML=aS.map(x=>`<div style="display:grid;grid-template-columns:minmax(0,1.5fr) 1.2fr 132px;gap:10px;align-items:center;padding:5px 0;font-size:.72rem"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(x.n)}">${esc(x.n)}</span><span style="display:flex;height:7px;border-radius:4px;background:var(--bg);overflow:hidden"><span style="width:${(x.t-x.m)/mx*100}%;background:var(--grn);opacity:.55"></span><span style="width:${x.m/mx*100}%;background:var(--bad)"></span></span><span style="text-align:right;color:var(--txt2);white-space:nowrap"><strong style="color:${x.m?'var(--bad)':'var(--grn)'}">${x.m}</strong> of ${x.t} · ${pct(x.t-x.m,x.t)}%</span></div>`).join('')||'<div style="padding:14px 0;color:var(--txt3)">No delivery data</div>';
+  const _shown=delAreaAll?aS:aS.slice(0,8);
+  document.getElementById('del-area-list').innerHTML=_shown.map(x=>`<div style="display:grid;grid-template-columns:minmax(0,1.5fr) 1.2fr 132px;gap:10px;align-items:center;padding:5px 0;font-size:.72rem"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(x.n)}">${esc(x.n)}</span><span style="display:flex;height:7px;border-radius:4px;background:var(--bg);overflow:hidden"><span style="width:${(x.t-x.m)/mx*100}%;background:var(--grn);opacity:.55"></span><span style="width:${x.m/mx*100}%;background:var(--bad)"></span></span><span style="text-align:right;color:var(--txt2);white-space:nowrap"><strong style="color:${x.m?'var(--bad)':'var(--grn)'}">${x.m}</strong> of ${x.t} · ${pct(x.t-x.m,x.t)}%</span></div>`).join('')+(aS.length>8?`<div style="padding-top:8px"><a class="more" onclick="delAreaAll=!delAreaAll;renderDel()">${delAreaAll?'Show top 8 only':'Show all '+aS.length+' areas'}</a></div>`:'')||'<div style="padding:14px 0;color:var(--txt3)">No delivery data</div>';
   // daily fulfilment line (both companies; stored per day as lines sent / lines)
   const _dd=(RAW.dates||[]).filter(d=>((RAW.months[d.slice(0,7)].delivery_by_date||{})[d]||{}).tot>0);
   if(charts.delDay)charts.delDay.destroy();
   charts.delDay=new Chart(document.getElementById('ch-del-day'),{type:'line',data:{labels:_dd.map(fmtD),datasets:[{data:_dd.map(d=>{const x=RAW.months[d.slice(0,7)].delivery_by_date[d];return Math.round(x.ful/x.tot*1000)/10;}),borderColor:'#059669',backgroundColor:'rgba(5,150,105,.08)',fill:true,tension:.3,pointRadius:3}]},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y+'% fully sent'}}},scales:{y:{suggestedMin:80,suggestedMax:100,ticks:{callback:v=>v+'%'}},x:{grid:{display:false}}}}});
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y+'% fully sent'}}},scales:{y:{suggestedMin:80,suggestedMax:100,ticks:{callback:v=>v+'%',maxTicksLimit:5}},x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:8}}}}});
 
-  document.getElementById('del-count-lbl').textContent=stats.tot+' lines';
+  const _ld=del.filter(r=>r.date===RAW.latest);
+  document.getElementById('del-count-lbl').textContent=fmtD(RAW.latest)+' · '+_ld.length+' lines';
   if(isFullDay){
-    document.getElementById('tbl-del').innerHTML=`<thead><tr><th>Co</th><th>Area</th><th>Customer</th><th>Sales</th><th>Product</th><th class="num">Qty</th><th>Unit</th><th>Status</th></tr></thead><tbody>${del.map(r=>`<tr><td><span class="badge ${r.co==='MKU'?'b-mku':'b-mks'}">${r.co}</span></td><td style="font-size:.68rem;color:var(--txt2);white-space:nowrap">${r.area||''}</td><td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${r.customer||''}</td><td style="font-size:.68rem;color:var(--txt2)">${r.sales||''}</td><td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.68rem" title="${getProdName(r.product)}">${getProdName(r.product)}</td><td class="num">${fmtQ(r.qty_bs||0)}</td><td style="font-size:.68rem">${r.unit||''}</td><td><span class="badge ${r.ket==='FULFILLED'?'b-grn':'b-red'}">${r.ket==='FULFILLED'?'✓':'✗'}</span></td></tr>`).join('')}</tbody>`;
+    document.getElementById('tbl-del').innerHTML=`<thead><tr><th>Co</th><th>Area</th><th>Customer</th><th>Sales</th><th>Product</th><th class="num">Qty</th><th>Unit</th><th>Status</th></tr></thead><tbody>${_ld.map(r=>`<tr><td><span class="badge ${r.co==='MKU'?'b-mku':'b-mks'}">${r.co}</span></td><td style="font-size:.68rem;color:var(--txt2);white-space:nowrap">${r.area||''}</td><td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${r.customer||''}</td><td style="font-size:.68rem;color:var(--txt2)">${r.sales||''}</td><td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.68rem" title="${getProdName(r.product)}">${getProdName(r.product)}</td><td class="num">${fmtQ(r.qty_bs||0)}</td><td style="font-size:.68rem">${r.unit||''}</td><td><span class="badge ${r.ket==='FULFILLED'?'b-grn':'b-red'}">${r.ket==='FULFILLED'?'✓':'✗'}</span></td></tr>`).join('')}</tbody>`;
   } else {
     document.getElementById('tbl-del').innerHTML=`<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--txt3)">🚚 Full delivery list available for latest day only.<br><span style="font-size:.68rem">Select <strong>${fmtD(RAW.latest)} ★</strong> to see all lines.</span></td></tr>`;
   }

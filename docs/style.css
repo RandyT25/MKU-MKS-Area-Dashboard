@@ -223,3 +223,10 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .kpi-card{box-shadow:none}.kpi-card:hover{transform:none;box-shadow:none}
 .lead{font-size:.9rem;line-height:1.5;font-weight:500;color:var(--txt);margin:0 0 14px}
 .lead b{font-weight:700}.lead .bad{color:var(--bad);font-weight:700}.lead .ok{color:var(--grn);font-weight:700}
+.kpi-strip.n3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:768px){.kpi-strip.n3{grid-template-columns:1fr 1fr}}
+.more{font-size:.72rem;font-weight:600;color:var(--mks);cursor:pointer}
+details.card>summary{list-style:none;cursor:pointer;margin-bottom:0}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:"▾";color:var(--txt3);margin-left:10px}
+details.card[open]>summary{margin-bottom:12px}details.card[open]>summary::after{content:"▴"}
