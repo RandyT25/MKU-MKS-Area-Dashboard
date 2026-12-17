@@ -22,8 +22,8 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .co-btn{font-family:'Plus Jakarta Sans',sans-serif;font-size:.71rem;font-weight:700;padding:7px 13px;border:none;background:transparent;color:var(--txt2);cursor:pointer;transition:all .15s;line-height:1;}
 .co-btn:not(:last-child){border-right:1px solid var(--border);}
 .co-btn.act-all{background:var(--txt)!important;color:#fff!important;}
-.co-btn.act-mku{background:var(--mku)!important;color:#fff!important;}
-.co-btn.act-mks{background:var(--mks)!important;color:#fff!important;}
+.co-btn.act-mku{background:var(--txt)!important;color:#fff!important;}
+.co-btn.act-mks{background:var(--txt)!important;color:#fff!important;}
 .co-btn:hover:not(.act-all):not(.act-mku):not(.act-mks){background:var(--bg);}
 .topbtn{font-family:'Plus Jakarta Sans',sans-serif;font-size:.68rem;font-weight:600;padding:7px 12px;border:1px solid var(--border);border-radius:8px;background:var(--white);color:var(--txt2);cursor:pointer;white-space:nowrap;flex-shrink:0;}
 .topbtn:hover{border-color:var(--mks);color:var(--mks);}
@@ -89,7 +89,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .tbl thead th.num{text-align:right;}
 .tbl tfoot td.num{text-align:right;}
 .badge{display:inline-flex;align-items:center;font-size:.61rem;font-weight:700;padding:3px 8px;border-radius:20px;}
-.b-mku{background:var(--mku-l);color:var(--mku);}.b-mks{background:var(--mks-l);color:var(--mks);}
+.b-mku,.b-mks{background:var(--bg);color:var(--txt2);border:1px solid var(--border);}  /* MKU red / MKS blue are for the logo only */
 .b-grn{background:var(--grn-l);color:var(--grn);}.b-org{background:var(--org-l);color:var(--org);}
 .b-pur{background:var(--pur-l);color:var(--pur);}.b-red{background:#fef2f2;color:#dc2626;}
 .b-gray{background:var(--bg);color:var(--txt2);border:1px solid var(--border);}
