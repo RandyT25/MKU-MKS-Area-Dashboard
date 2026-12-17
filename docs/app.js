@@ -560,8 +560,8 @@ function renderSO(){
   const _dv=(d,k)=>(getSummary(d)[k]||0)/1e6, _dim=c=>_sel&&_sel!==c?.35:1;
   if(charts.rep)charts.rep.destroy();
   charts.rep=new Chart(document.getElementById('ch-rep'),{type:'bar',data:{labels:_md.map(fmtD),datasets:[
-    ...(company!=='MKS'?[{label:'MKU',data:_md.map(d=>_dv(d,'mku_rev')),backgroundColor:_md.map(d=>`rgba(51,65,85,${_dim(d)})`),borderRadius:2}]:[]),
-    ...(company!=='MKU'?[{label:'MKS',data:_md.map(d=>_dv(d,'mks_rev')),backgroundColor:_md.map(d=>`rgba(148,163,184,${_dim(d)})`),borderRadius:2}]:[])]},
+    ...(company!=='MKS'?[{label:'MKU',data:_md.map(d=>_dv(d,'mku_rev')),backgroundColor:_md.map(d=>`rgba(20,184,166,${_dim(d)})`),borderRadius:2}]:[]),
+    ...(company!=='MKU'?[{label:'MKS',data:_md.map(d=>_dv(d,'mks_rev')),backgroundColor:_md.map(d=>`rgba(251,191,36,${_dim(d)})`),borderRadius:2}]:[])]},
     options:{responsive:true,maintainAspectRatio:false,onClick:(e,els)=>{if(els.length)setDate(_md[els[0].index]);},
       scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>v+'M'}}},
       plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}},tooltip:{callbacks:{label:c=>c.dataset.label+': Rp '+c.parsed.y.toFixed(1)+'M'}}}}});
@@ -685,7 +685,7 @@ function renderReps(){
     return`<tr><td style="font-weight:700;color:var(--txt3)">${i+1}</td><td style="font-weight:700">${esc(n)}</td>
       <td>${div?`<span class="badge ${div==='MKU Bali'?'b-mku':'b-mks'}">${div==='MKU Bali'?'MKU':'MKS'}</span>`:'—'}</td>
       <td class="num" style="font-weight:700">${fmtRp(rev)}</td>
-      <td><div class="pb"><div class="pb-fill" style="width:${Math.round(rev/max*100)}%;background:#475569"></div></div></td>
+      <td><div class="pb"><div class="pb-fill" style="width:${Math.round(rev/max*100)}%;background:#14b8a6"></div></div></td>
       <td class="num">${total?pct(rev,total):0}%</td><td class="num">${mid}</td>
       <td class="num" style="font-weight:700;color:${tcol}" title="${tp==null?'No target':fmtRp(t.ac)+' of '+fmtRp(t.tg)+' · month pace '+Math.round(pace*100)+'%'}">${tp==null?'—':Math.round(tp*100)+'%'}</td>
       <td class="num">${cl.length||'—'}</td>

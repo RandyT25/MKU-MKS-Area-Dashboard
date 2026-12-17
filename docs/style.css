@@ -89,7 +89,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .tbl thead th.num{text-align:right;}
 .tbl tfoot td.num{text-align:right;}
 .badge{display:inline-flex;align-items:center;font-size:.61rem;font-weight:700;padding:3px 8px;border-radius:20px;}
-.b-mku,.b-mks{background:var(--bg);color:var(--txt2);border:1px solid var(--border);}  /* MKU red / MKS blue are for the logo only */
+.b-mku{background:var(--mku-l);color:var(--mku);}.b-mks{background:var(--mks-l);color:var(--mks);}
 .b-grn{background:var(--grn-l);color:var(--grn);}.b-org{background:var(--org-l);color:var(--org);}
 .b-pur{background:var(--pur-l);color:var(--pur);}.b-red{background:#fef2f2;color:#dc2626;}
 .b-gray{background:var(--bg);color:var(--txt2);border:1px solid var(--border);}
