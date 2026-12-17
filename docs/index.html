@@ -10,7 +10,7 @@
 </head>
 <body>
 <div class="topbar">
-  <div class="logo"><span class="mku">MKU</span> <span style="color:var(--txt3)">&</span> <span class="mks">MKS</span> <span style="font-family:Plus Jakarta Sans;font-size:.65rem;font-weight:500;color:var(--txt3)">Area Dashboard</span></div>
+  <div class="logo"><span class="mku">MKU</span> <span style="color:var(--txt3)">&</span> <span class="mks">MKS</span> <span style="font-family:Plus Jakarta Sans;font-size:0.75rem;font-weight:500;color:var(--txt3)">Area Dashboard</span></div>
   <div class="vdiv"></div>
   <div class="month-dd-wrap" id="mw-d" style="position:relative;flex-shrink:0"><button class="date-dd-btn" onclick="toggleMonthDD()"><span id="month-chip">📅 ...</span> <span class="dl-chev">&#9660;</span></button><div class="date-dd-menu" id="month-dd-menu"></div></div>
   <div class="date-dd-wrap" id="date-dd-wrap"><button class="date-dd-btn" id="date-dd-btn" onclick="toggleDateDD()"><span id="date-dd-lbl">📅 All Days</span> <span class="dl-chev" id="date-dd-chev">▼</span></button><div class="date-dd-menu" id="date-dd-menu"></div></div>
@@ -30,12 +30,12 @@
 
 <div class="mobile-topbar">
   <div class="mtb-r1">
-    <div class="logo" style="font-size:.9rem"><span class="mku">MKU</span> <span style="color:var(--txt3)">&</span> <span class="mks">MKS</span></div>
+    <div class="logo" style="font-size:0.95rem"><span class="mku">MKU</span> <span style="color:var(--txt3)">&</span> <span class="mks">MKS</span></div>
     <div style="display:flex;align-items:center;gap:6px">
       <div class="co-toggle">
       </div>
       <div class="dl-wrap" id="m-dl-wrap">
-        <button class="dl-btn" style="padding:6px 11px;font-size:.67rem" onclick="toggleDL()">⬇ Download <span class="dl-chev">▼</span></button>
+        <button class="dl-btn" style="padding:6px 11px;font-size:0.8rem" onclick="toggleDL()">⬇ Download <span class="dl-chev">▼</span></button>
         <div class="dl-menu">
           <button class="dl-item" onclick="dlPDF()">📄 <div><span>Target vs Achievement</span><span class="dl-sub">Full PDF report</span></div></button>
           <div class="dl-divider"></div>
@@ -65,13 +65,13 @@
 <div class="page">
   <div id="kpi-strip"></div>
   <div class="tab-bar">
-    <button class="tab active" onclick="switchTab('target')">🎯 Target vs Achievement</button>
-    <button class="tab" onclick="switchTab('so')">📦 Sales Orders</button>
-    <button class="tab" onclick="switchTab('delivery')">🚚 Delivery</button>
-    <button class="tab" onclick="switchTab('reps')">👥 Sales Reps</button>
-    <button class="tab" onclick="switchTab('stock')">🏭 Stock</button>
-    <button class="tab" onclick="switchTab('lost')">📉 Lost Sales</button>
-    <button class="tab" onclick="switchTabBiz()">📊 Business</button>
+    <button class="tab active" onclick="switchTab('target')">Target vs Achievement</button>
+    <button class="tab" onclick="switchTab('so')">Sales Orders</button>
+    <button class="tab" onclick="switchTab('delivery')">Delivery</button>
+    <button class="tab" onclick="switchTab('reps')">Sales Reps</button>
+    <button class="tab" onclick="switchTab('stock')">Stock</button>
+    <button class="tab" onclick="switchTab('lost')">Lost Sales</button>
+    <button class="tab" onclick="switchTabBiz()">Business</button>
   </div>
 
   <!-- TARGET TAB -->
@@ -98,6 +98,7 @@
 
   <!-- SALES ORDERS TAB -->
   <div class="tc" id="tc-so">
+    <p class="lead" id="lead-so"></p>
     <div class="kpi-strip n5" id="so-kpis" style="margin-bottom:14px"></div>
     <div class="g2">
       <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci mks">💰</div>Sales per day</div><span class="card-sub" id="so-co-lbl"></span></div><div class="chart-wrap"><canvas id="ch-rep"></canvas></div></div>
@@ -106,7 +107,7 @@
     <!-- NEW: Segment donut -->
     <div class="g2">
       <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci pur">🍕</div>Revenue by Segment</div><span class="card-sub">Food · Beverage · Bakery · Nestlé</span></div><div class="chart-wrap" style="height:260px"><canvas id="ch-seg"></canvas></div></div>
-      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">🏢</div>Top Customers</div><span class="card-sub" style="font-size:.62rem;color:var(--txt3)">Click 🔍 for order history</span></div><div class="tbl-wrap" style="max-height:300px;overflow-y:auto"><table class="tbl" id="tbl-cust"></table></div></div>
+      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">🏢</div>Top Customers</div><span class="card-sub" style="font-size:0.75rem;color:var(--txt3)">Click 🔍 for order history</span></div><div class="tbl-wrap" style="max-height:300px;overflow-y:auto"><table class="tbl" id="tbl-cust"></table></div></div>
     </div>
     <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci mks">🧾</div>All Sales Orders</div><span class="card-sub" id="so-count-lbl"></span></div><div class="tbl-wrap" style="max-height:300px;overflow-y:auto"><table class="tbl" id="tbl-so"></table></div></div>
   </div>
@@ -129,6 +130,7 @@
 
   <!-- STOCK TAB -->
   <div class="tc" id="tc-stock">
+    <p class="lead" id="lead-stk"></p>
     <div class="kpi-strip n4" id="stk-kpis" style="margin-bottom:14px"></div>
     <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">🏭</div>Stock Levels</div><div class="pills" id="stk-pills"></div></div>
       <div class="stk-tools"><input id="stk-q" type="search" placeholder="Search item or code…" oninput="renderStock()"><select id="stk-sort" onchange="renderStock()"><option value="lost">Sort: lost sales</option><option value="cover">Sort: days of cover (lowest)</option><option value="sales">Sort: best sellers</option><option value="name">Sort: name</option></select></div>
