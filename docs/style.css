@@ -205,3 +205,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .date-dd-item.active{background:var(--mks-l);color:var(--mks);}
 .date-dd-item .ddi-dot{width:7px;height:7px;border-radius:50%;background:var(--border2);flex-shrink:0;}
 .date-dd-item.active .ddi-dot{background:var(--mks);}
+.attn{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;background:var(--org-l);border:1px solid var(--org);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:.74rem;color:var(--txt2)}
+.attn.ok{background:var(--grn-l);border-color:var(--grn)}
+.attn-t{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--org)}.attn.ok .attn-t{color:var(--grn)}
+.attn a{cursor:pointer;color:var(--txt)}.attn a:hover{text-decoration:underline}

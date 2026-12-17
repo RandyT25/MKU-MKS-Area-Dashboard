@@ -305,8 +305,6 @@ function renderKPIs(){
   const agg=getAggSummary();
   const delStats=getDelStats();
   const stk=getStk();
-  const stkSum=getStkSummary();
-  const outCount=stk.filter(s=>s.st==='out').length;
   const critCount=stk.filter(s=>s.st==='critical'||s.st==='low').length; // out already excludes unsold items (see getStk)
   const dateLabel=activeDate==='ALL'?(RAW.dates.length+' days'):fmtD(activeDate);
   const allDates=RAW.dates||[];
@@ -346,19 +344,24 @@ function renderKPIs(){
   const delTxtCol = delPct<95 ? 'mku' : 'grn';
   const delIcon = delPct<95 ? '⚠️' : '🚚';
 
+  // "Needs attention" line: the selected day only (latest when viewing the whole month)
+  const _day=activeDate==='ALL'?RAW.latest:activeDate;
+  const _dayLost=((((RAW.months[_day.slice(0,7)]||{}).delivery_by_date||{})[_day]||{}).lost||[]).filter(l=>company==='ALL'||l.co===company);
+  const _dayRp=_dayLost.reduce((s,l)=>s+l.lost,0), _dayMiss=_dayLost.filter(l=>l.full).length;
+  const _outSell=stk.filter(s=>s.st==='out').sort((a,b)=>(b.avg3m||0)-(a.avg3m||0));
+  const _attn=[];
+  if(_dayLost.length)_attn.push(`<a onclick="mobileTab('lost')"><strong>${_dayLost.length} lines short</strong> (${_dayMiss} not sent at all) · ${fmtRp(_dayRp)} lost</a>`);
+  if(_outSell.length)_attn.push(`<a onclick="mobileTab('stock');renderStock('out')"><strong>${_outSell.length} selling items out of stock</strong> · biggest seller: ${esc(_outSell[0].name)}</a>`);
+  if(critCount)_attn.push(`<a onclick="mobileTab('stock');renderStock('critical')"><strong>${critCount} running low</strong> (under 7 days)</a>`);
+
   document.getElementById('kpi-strip').innerHTML=`
-<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px">
-<div class="kpi-card c-mks"><div class="kpi-icon mks">📊</div><div class="kpi-label">Month Achievement</div><div class="kpi-value mks">${fmtRp(totalRev)}</div>${prevD&&prevPencRev>0?growthArr(totalRev,prevPencRev):''}<div class="kpi-sub">Cumulative · ${dateLabel}</div></div>
-<div class="kpi-card c-grn"><div class="kpi-icon grn">💰</div><div class="kpi-label">Today's Sales</div><div class="kpi-value grn">${fmtRp(dailyRev)}</div>${prevD?growthArr(dailyRev,_dailyPrev.rev||0):''}<div class="kpi-sub">${dailyCnt} orders · ${dailyLbl}</div></div>
-<div class="kpi-card c-mku"><div class="kpi-icon mku">🏢</div><div class="kpi-label">MKU Today</div><div class="kpi-value mku">${fmtRp(dailyMku)}</div>${prevD?growthArr(dailyMku,_dailyPrev.mku_rev||0):''}<div class="kpi-sub">MKU Bali</div></div>
-<div class="kpi-card c-mks"><div class="kpi-icon mks">🏢</div><div class="kpi-label">MKS Today</div><div class="kpi-value mks">${fmtRp(dailyMks)}</div>${prevD?growthArr(dailyMks,_dailyPrev.mks_rev||0):''}<div class="kpi-sub">MKS Bali</div></div>
+<div class="kpi-strip n4" style="margin-bottom:10px">
+<div class="kpi-card c-mks"><div class="kpi-label">Month achievement</div><div class="kpi-value mks">${fmtRp(totalRev)}</div>${prevD&&prevPencRev>0?growthArr(totalRev,prevPencRev):''}<div class="kpi-sub">Cumulative · ${dateLabel}</div></div>
+<div class="kpi-card c-grn"><div class="kpi-label">Today's sales · ${dailyLbl}</div><div class="kpi-value grn">${fmtRp(dailyRev)}</div>${prevD?growthArr(dailyRev,_dailyPrev.rev||0):''}<div class="kpi-sub">MKU ${fmtRp(dailyMku)} · MKS ${fmtRp(dailyMks)} · ${dailyCnt} orders</div></div>
+<div class="kpi-card c-mku" style="cursor:pointer" onclick="mobileTab('lost')"><div class="kpi-label">Lost sales</div><div class="kpi-value mku">${fmtRp(lostRev)}</div><div class="kpi-sub">${_topWhy?pct(_topWhy[1],lostRev)+'% '+LOST_WHY[_topWhy[0]].short+' · ':''}see why →</div></div>
+<div class="kpi-card ${delColor}"><div class="kpi-label">Fulfilment success</div><div class="kpi-value ${delTxtCol}">${delPct}%</div><div class="kpi-sub">${delStats.ful} of ${delStats.tot} lines</div></div>
 </div>
-<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px">
-<div class="kpi-card c-mku" style="cursor:pointer" onclick="switchTab('lost')"><div class="kpi-icon mku">📉</div><div class="kpi-label">Lost sales</div><div class="kpi-value mku">${fmtRp(lostRev)}</div><div class="kpi-sub">${_topWhy?pct(_topWhy[1],lostRev)+'% '+LOST_WHY[_topWhy[0]].short+' · ':''}see why →</div></div>
-<div class="kpi-card ${delColor}"><div class="kpi-icon ${delTxtCol}">${delIcon}</div><div class="kpi-label">Fulfilment Success</div><div class="kpi-value ${delTxtCol}">${delPct}%</div><div class="kpi-sub">${delStats.ful} of ${delStats.tot} orders</div></div>
-<div class="kpi-card ${outCount+critCount>0?'c-mku':'c-grn'}"><div class="kpi-icon ${outCount+critCount>0?'mku':'grn'}">${outCount+critCount>0?'🔴':'✅'}</div><div class="kpi-label">Stock Alerts</div><div class="kpi-value ${outCount+critCount>0?'mku':''}">${outCount+critCount}</div><div class="kpi-sub">${outCount} out · ${critCount} low</div></div>
-<div class="kpi-card c-gray"><div class="kpi-icon gray">📦</div><div class="kpi-label">Active SKUs</div><div class="kpi-value">${stkSum?(stkSum.mku_total+stkSum.mks_total):stk.length}</div><div class="kpi-sub">Latest snapshot</div></div>
-</div>`
+<div class="attn ${_attn.length?'':'ok'}"><span class="attn-t">${_attn.length?'Needs attention':'All clear'} · ${fmtD(_day)}</span>${_attn.join('')||'<span>No short deliveries and no selling item out of stock.</span>'}</div>`
 }
 
 function renderTarget(){
