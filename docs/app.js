@@ -1000,91 +1000,72 @@ function renderMoM(){
 }
 
 // ── Business tab ──────────────────────────────────────────────────────────────
+const BZ={area:false,lap:false,top:false};
+const titleCase=s=>String(s||'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+function bizCard(title,sub,body,extra){return`<div class="card" style="height:100%"><div class="card-hdr"><div class="card-title">${title}</div><span class="card-sub">${sub||''}</span></div>${body}${extra||''}</div>`;}
 function renderBusiness(){
   loadCustomers(function(){
-    const el1=document.getElementById('biz-area');
-    if(el1&&_CUST){
-      const areas=_CUST.areas||{};
-      const months=_CUST.months||[];
-      const rows=Object.values(areas).sort((a,b)=>b.total-a.total);
-      const cols=months.slice(-3);
+    if(!_CUST)return;
+    const months=_CUST.months||[], areas=Object.values(_CUST.areas||{}).sort((a,b)=>b.total-a.total);
+    const allC=Object.entries(_CUST.by_rep||{}).flatMap(([rep,r])=>Object.values(r.customers||{}).map(c=>({...c,rep})));
+    const latestMon=months[months.length-1];
+    const activeNow=allC.filter(c=>(c.monthly[latestMon]||0)>0).length;
+    const lp=lapsedInfo(), srt=[...allC].sort((a,b)=>b.total-a.total), gt=srt.reduce((s,c)=>s+c.total,0);
+    const n20=Math.max(1,Math.round(srt.length*.2)), p20=gt>0?Math.round(srt.slice(0,n20).reduce((s,c)=>s+c.total,0)/gt*100):0;
+    // the current month is partial: project it at the pace of working days so far, so it compares fairly with full months
+    const pace=monthPace(RAW.latest), inProg=MONTH_EN[+RAW.latest.slice(5,7)-1]===latestMon, f=inProg&&pace>0?1/pace:1;
+    const more=(flag,n,total)=>total>n?`<div style="padding-top:10px"><a class="more" onclick="BZ.${flag}=!BZ.${flag};renderBusiness()">${BZ[flag]?'Show fewer':'Show more'}</a></div>`:'';
 
-      const allCusts=Object.values(_CUST.by_rep||{}).flatMap(r=>Object.values(r.customers||{}));
-      const latestMon=months[months.length-1];
-      const activeNow=allCusts.filter(c=>(c.monthly[latestMon]||0)>0).length;
-      const lp=lapsedInfo(), srt=[...allCusts].sort((a,b)=>b.total-a.total), gt=srt.reduce((s,c)=>s+c.total,0);
-      const n20=Math.max(1,Math.round(srt.length*.2)), p20=gt>0?Math.round(srt.slice(0,n20).reduce((s,c)=>s+c.total,0)/gt*100):0;
-      // current month is partial: project it at the pace of working days so far, so it compares fairly with full months
-      const pace=monthPace(RAW.latest), inProg=MONTH_EN[+RAW.latest.slice(5,7)-1]===latestMon, f=inProg&&pace>0?1/pace:1;
-      el1.innerHTML=`<p class="lead">${lp?`<span class="bad">${lp.list.length} customers</span> bought in ${lp.prev} but not ${lp.inProgress?'yet ':''}in ${lp.cur} — <b>${fmtRp(lp.total)}</b> to win back (list below). `:''}<b>${p20}%</b> of this year's revenue comes from just ${n20} customers.</p><div class="kpi-strip n4" style="margin-bottom:14px">
-        ${kpi('Customers',allCusts.length.toLocaleString(),'<b>'+activeNow+'</b> ordered in '+latestMon,'c-mks')}
-        ${lp?kpi('Not ordered '+(lp.inProgress?'yet ':'')+'in '+lp.cur,lp.list.length.toLocaleString(),'bought in '+lp.prev+' · '+fmtRp(lp.total),'c-org',"document.getElementById('biz-lapsed').scrollIntoView({behavior:'smooth'})"):''}
+    document.getElementById('biz-area').innerHTML=`<p class="lead">${lp?`<span class="bad">${lp.list.length} customers</span> bought in ${lp.prev} but not ${lp.inProgress?'yet ':''}in ${lp.cur} — <b>${fmtRp(lp.total)}</b> to win back. `:''}<b>${p20}%</b> of this year's revenue comes from just ${n20} customers.</p>
+      <div class="kpi-strip n4">
+        ${kpi('Customers',allC.length.toLocaleString(),'<b>'+activeNow+'</b> ordered in '+latestMon,'c-mks')}
+        ${lp?kpi('Not ordered '+(lp.inProgress?'yet ':'')+'in '+lp.cur,lp.list.length.toLocaleString(),'bought in '+lp.prev+' · '+fmtRp(lp.total),'c-org'):''}
         ${kpi('Top 20% of customers',p20+'%','of this year\'s revenue · '+n20+' customers','c-pur')}
-        ${kpi('Best area',esc(rows[0]?rows[0].name.replace(/\s+/g,' '):'—'),rows[0]?fmtRp(rows[0].total)+' this year':'','c-grn')}
-      </div>
-      <div class="card"><div class="card-hdr"><div class="card-title"><div class="ci grn">📍</div>Area Performance — Monthly Revenue</div><span class="card-sub">${inProg?latestMon+' is partial · trend compares the projected month ('+Math.round(pace*100)+'% of working days done)':''}</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Area</th><th>Div</th>${cols.map((m,i)=>`<th class="num">${m.slice(0,3)}${inProg&&i===cols.length-1?' so far':''}</th>`).join('')}${inProg?'<th class="num">Projected</th>':''}<th class="num">Year</th><th class="num">Trend</th></tr></thead><tbody>${rows.map(a=>{const vals=cols.map(m=>a.monthly[m]||0);const last=vals[vals.length-1]*f,prev=vals[vals.length-2]||0;const trend=prev>0?Math.round((last-prev)/prev*100):0;const col=trend>0?'var(--grn)':trend<0?'var(--bad)':'var(--txt3)';const arrow=trend>0?'▲ '+trend+'%':trend<0?'▼ '+Math.abs(trend)+'%':'—';return`<tr><td style="font-weight:600;font-size:.7rem">${esc(a.name.replace(/\s+/g,' '))}</td><td style="font-size:.63rem;color:var(--txt3)">${(a.division||'').replace(' Bali','')}</td>${vals.map(v=>`<td class="num">${fmtRp(v)}</td>`).join('')}${inProg?`<td class="num" style="font-weight:600">${fmtRp(last)}</td>`:''}<td class="num" style="font-weight:700">${fmtRp(a.total)}</td><td class="num" style="font-weight:700;color:${col};font-size:.7rem">${arrow}</td></tr>`;}).join('')}</tbody></table></div></div>`;
-    }
-    // customers to call: bought last month, nothing this month
-    const elL=document.getElementById('biz-lapsed'), lpi=lapsedInfo();
-    if(elL&&lpi){
-      elL.innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">📞</div>Customers to follow up</div><span class="card-sub">Bought in ${lpi.prev}, not ${lpi.inProgress?'yet ':''}in ${lpi.cur} · top 25 of ${lpi.list.length}</span></div><div class="tbl-wrap" style="max-height:420px;overflow-y:auto"><table class="tbl"><thead><tr><th>Customer</th><th>Rep</th><th>Area</th><th>Segment</th><th class="num">${lpi.prev} sales</th></tr></thead><tbody>${lpi.list.slice(0,25).map(x=>`<tr><td style="font-weight:600">${esc(x.name)}</td><td>${esc(x.rep)}</td><td style="font-size:.66rem;color:var(--txt2)">${esc(x.area)}</td><td style="font-size:.66rem;color:var(--txt3)">${esc(x.group||'')}</td><td class="num" style="font-weight:700">${fmtRp(x.prev)}</td></tr>`).join('')}</tbody></table></div></div>`;
-    }
-    const el2=document.getElementById('biz-seg');
-    if(el2&&_CUST){
-      const segs=_CUST.segments||{};
-      const rows=Object.entries(segs).sort((a,b)=>b[1].total-a[1].total);
-      const tot=rows.reduce((s,[,v])=>s+v.total,0);
-      el2.innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title"><div class="ci pur">🏷️</div>Customer Segment Breakdown</div></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Segment</th><th class="num">Customers</th><th class="num">Total Revenue</th><th class="num">% of Total</th></tr></thead><tbody>${rows.map(([seg,v])=>`<tr><td style="font-weight:600">${seg}</td><td class="num">${v.cust_count}</td><td class="num" style="font-weight:700;color:var(--mks)">${fmtRp(v.total)}</td><td class="num">${tot>0?Math.round(v.total/tot*100):0}%</td></tr>`).join('')}</tbody></table></div></div>`;
-    }
-    
-    // PARETO ANALYSIS
-    const elP=document.getElementById('biz-pareto');
-    if(elP&&_CUST){
-      const allCusts=Object.values(CUSTOMERS.by_rep||{}).flatMap(r=>Object.values(r.customers||{}));
-      allCusts.sort((a,b)=>b.total-a.total);
-      const grandTotal = allCusts.reduce((sum,c)=>sum+c.total,0);
-      const top20Count = Math.max(1, Math.round(allCusts.length * 0.20));
-      const top20Custs = allCusts.slice(0, top20Count);
-      const top20Rev = top20Custs.reduce((sum,c)=>sum+c.total,0);
-      const top20Pct = grandTotal > 0 ? Math.round((top20Rev/grandTotal)*100) : 0;
-      
-      elP.innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">👑</div>80/20 Customer Pareto</div><span class="card-sub">Top 20% Customers</span></div>
-      <div style="padding:16px;display:flex;align-items:center;gap:20px;">
-         <div style="flex-shrink:0;text-align:center;padding:20px;background:var(--bg);border-radius:12px;border:1px solid var(--bdr);">
-            <div style="font-size:3rem;line-height:1">👑</div>
-            <div style="font-size:2rem;font-weight:800;color:var(--mks);margin:8px 0">${top20Pct}%</div>
-            <div style="font-size:.7rem;color:var(--txt2);font-weight:600">of total revenue</div>
-            <div style="font-size:.6rem;color:var(--txt3);margin-top:4px">comes from your top ${top20Count} customers</div>
-         </div>
-         <div style="flex-grow:1;max-height:200px;overflow-y:auto;border:1px solid var(--bdr);border-radius:8px">
-            <table class="tbl" style="margin:0">
-              <thead style="position:sticky;top:0;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,0.05)"><tr><th>VIP Customer</th><th>Rep</th><th class="num">Revenue</th><th class="num">% of Total</th></tr></thead>
-              <tbody>
-                ${top20Custs.slice(0,25).map(c=>`<tr><td style="font-weight:700;font-size:.7rem">${c.name}</td><td style="font-size:.65rem;color:var(--txt2)">${c.rep}</td><td class="num" style="color:var(--grn);font-weight:700">${fmtRp(c.total)}</td><td class="num">${(c.total/grandTotal*100).toFixed(1)}%</td></tr>`).join('')}
-                ${top20Count > 25 ? `<tr><td colspan="4" style="text-align:center;font-size:.65rem;color:var(--txt3)">+ ${top20Count - 25} more VIPs...</td></tr>` : ''}
-              </tbody>
-            </table>
-         </div>
-      </div>
-      </div>`;
+        ${kpi('Best area',esc(areas[0]?areas[0].name.replace(/\s+/g,' '):'—'),areas[0]?fmtRp(areas[0].total)+' this year':'','c-grn')}</div>`;
+
+    // customers to call
+    const elL=document.getElementById('biz-lapsed');
+    if(elL)elL.innerHTML=lp?bizCard('Customers to follow up','Bought in '+lp.prev+', not '+(lp.inProgress?'yet ':'')+'in '+lp.cur,
+      `<table class="tbl"><thead><tr><th>Customer</th><th class="num">${lp.prev} sales</th></tr></thead><tbody>${lp.list.slice(0,BZ.lap?40:10).map(x=>`<tr><td><div style="font-weight:600">${esc(x.name)}</div><div style="font-size:.68rem;color:var(--txt3)">${esc(x.rep)} · ${esc(x.area)}</div></td><td class="num" style="font-weight:700">${fmtRp(x.prev)}</td></tr>`).join('')}</tbody></table>`,more('lap',10,lp.list.length)):'';
+
+    // where revenue comes from
+    const segs=Object.entries(_CUST.segments||{}).sort((a,b)=>b[1].total-a[1].total), st=segs.reduce((s,[,v])=>s+v.total,0), sm=segs[0]?segs[0][1].total:1;
+    const elS=document.getElementById('biz-seg');
+    if(elS)elS.innerHTML=bizCard('Where revenue comes from','by customer type · this year',
+      segs.slice(0,8).map(([n,v])=>`<div style="display:grid;grid-template-columns:minmax(0,1.3fr) 1.4fr 96px;gap:10px;align-items:center;padding:7px 0;font-size:.74rem"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${v.cust_count} customers">${esc(titleCase(n))}</span><span style="height:7px;border-radius:4px;background:var(--bg)"><span style="display:block;height:100%;width:${Math.max(3,v.total/sm*100)}%;border-radius:4px;background:#14b8a6"></span></span><span style="text-align:right;white-space:nowrap"><strong>${fmtRp(v.total)}</strong> <span style="color:var(--txt3)">${pct(v.total,st)}%</span></span></div>`).join(''));
+
+    // areas
+    const cols=months.slice(-2), elA=document.getElementById('biz-areas');
+    if(elA){
+      const rows=BZ.area?areas:areas.slice(0,10);
+      elA.innerHTML=bizCard('Areas','this year\'s biggest first'+(inProg?' · '+latestMon+' is partial, so the trend uses the projected month ('+Math.round(pace*100)+'% of working days done)':''),
+        `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Area</th>${cols.map((m,i)=>`<th class="num">${m.slice(0,3)}${inProg&&i===cols.length-1?' so far':''}</th>`).join('')}${inProg?'<th class="num">Projected</th>':''}<th class="num">vs ${cols[0].slice(0,3)}</th></tr></thead><tbody>${rows.map(a=>{
+          const v=cols.map(m=>a.monthly[m]||0), last=v[1]*f, prev=v[0], tr=prev>0?Math.round((last-prev)/prev*100):0;
+          const col=tr>0?'var(--grn)':tr<0?'var(--bad)':'var(--txt3)';
+          return`<tr><td style="font-weight:600">${esc(a.name.replace(/\s+/g,' '))}</td>${v.map(x=>`<td class="num">${fmtRp(x)}</td>`).join('')}${inProg?`<td class="num" style="font-weight:600">${fmtRp(last)}</td>`:''}<td class="num" style="font-weight:700;color:${col}">${tr>0?'▲ '+tr+'%':tr<0?'▼ '+Math.abs(tr)+'%':'—'}</td></tr>`;}).join('')}</tbody></table></div>`,more('area',10,areas.length));
     }
 
-    const el3=document.getElementById('biz-cust');
-    if(el3&&_CUST) renderCustomerSearch('');
+    // top customers
+    const elP=document.getElementById('biz-pareto');
+    if(elP){
+      let cum=0;const top=srt.slice(0,BZ.top?30:10).map(c=>({...c,cum:(cum+=c.total)/gt*100}));
+      elP.innerHTML=bizCard('Top customers',n20+' customers ('+Math.round(n20/srt.length*100)+'%) make '+p20+'% of revenue',
+        `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Customer</th><th>Rep</th><th class="num">This year</th><th class="num">Share</th><th class="num">Running total</th></tr></thead><tbody>${top.map((c,i)=>`<tr><td style="color:var(--txt3)">${i+1}</td><td style="font-weight:600">${esc(c.name)}</td><td>${esc(c.rep)}</td><td class="num" style="font-weight:700">${fmtRp(c.total)}</td><td class="num">${(c.total/gt*100).toFixed(1)}%</td><td class="num" style="color:var(--txt3)">${Math.round(c.cum)}%</td></tr>`).join('')}</tbody></table></div>`,more('top',10,30));
+    }
+    renderCustomerSearch(((document.getElementById('cs-q')||{}).value)||'');
   });
 }
 
 function renderCustomerSearch(q){
   const el=document.getElementById('biz-cust');
   if(!el||!_CUST)return;
-  const byRep=_CUST.by_rep||{};
-  let all=[];
-  Object.entries(byRep).forEach(([rep,rd])=>{Object.entries(rd.customers||{}).forEach(([code,c])=>{all.push({code,rep,...c});});});
-  if(q)all=all.filter(c=>c.name.toLowerCase().includes(q.toLowerCase())||c.rep.toLowerCase().includes(q.toLowerCase()));
-  all.sort((a,b)=>b.total-a.total);
-  const _latMon=(_CUST.months||[]).slice(-1)[0]||'May';
-  const _prevMon=(_CUST.months||[]).slice(-2,-1)[0]||'';
-  el.innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title"><div class="ci org">👥</div>Customer Profiles</div><span class="card-sub">${all.length} customers</span></div><div style="margin-bottom:12px;padding:12px 16px 0"><input type="text" value="${q||''}" placeholder="Search customer or rep..." oninput="renderCustomerSearch(this.value)" style="width:100%;padding:8px 12px;border:1px solid var(--bdr);border-radius:8px;font-size:.75rem;font-family:inherit"></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Customer</th><th>Rep</th><th>Segment</th><th class="num">Total Spend</th><th>Last Order</th><th>Status</th></tr></thead><tbody>${all.slice(0,50).map(c=>{const isActive=c.last_month===_latMon;const isRecent=c.last_month===_prevMon;const statusCol=isActive?'var(--grn)':isRecent?'var(--org)':'var(--bad)';const statusLbl=isActive?'Active':isRecent?'Last month':'Inactive';return`<tr><td style="font-weight:600;font-size:.7rem">${c.name}</td><td style="font-size:.65rem;color:var(--txt2)">${c.rep}</td><td style="font-size:.63rem">${c.group||'—'}</td><td class="num" style="font-weight:700;color:var(--mks)">${fmtRp(c.total)}</td><td style="font-size:.65rem;color:var(--txt3)">${c.last_month||'—'}</td><td><span style="font-size:.6rem;font-weight:700;color:${statusCol};background:${isActive?'var(--grn-l)':isRecent?'var(--org-l)':'var(--bad-l)'};padding:2px 7px;border-radius:4px">${statusLbl}</span></td></tr>`;}).join('')}</tbody></table></div></div>`;
+  if(!document.getElementById('cs-q'))el.innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title">Find a customer</div><span class="card-sub" id="cs-count"></span></div><input id="cs-q" type="search" placeholder="Type a customer or rep name…" oninput="renderCustomerSearch(this.value)" style="width:100%;font:inherit;font-size:.78rem;padding:9px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px"><div class="tbl-wrap" id="cs-res" style="max-height:360px;overflow-y:auto"></div></div>`;
+  const res=document.getElementById('cs-res'), cnt=document.getElementById('cs-count'), s=(q||'').trim().toLowerCase();
+  if(s.length<2){cnt.textContent='';res.innerHTML='<div style="padding:14px 0;color:var(--txt3);font-size:.76rem">Search to see a customer\'s total, last order and status.</div>';return;}
+  const all=Object.entries(_CUST.by_rep||{}).flatMap(([rep,rd])=>Object.values(rd.customers||{}).map(c=>({...c,rep}))).filter(c=>c.name.toLowerCase().includes(s)||c.rep.toLowerCase().includes(s)).sort((a,b)=>b.total-a.total);
+  const cur=(_CUST.months||[]).slice(-1)[0], prev=(_CUST.months||[]).slice(-2,-1)[0];
+  cnt.textContent=all.length+' found'+(all.length>40?' · top 40':'');
+  res.innerHTML=`<table class="tbl"><thead><tr><th>Customer</th><th>Rep</th><th>Segment</th><th class="num">This year</th><th>Last order</th><th>Status</th></tr></thead><tbody>${all.slice(0,40).map(c=>{const a=c.last_month===cur,r=c.last_month===prev,col=a?'var(--grn)':r?'var(--org)':'var(--bad)',bg=a?'var(--grn-l)':r?'var(--org-l)':'var(--bad-l)';return`<tr><td style="font-weight:600">${esc(c.name)}</td><td>${esc(c.rep)}</td><td style="color:var(--txt2)">${esc(titleCase(c.group||'—'))}</td><td class="num" style="font-weight:700">${fmtRp(c.total)}</td><td style="color:var(--txt3)">${c.last_month||'—'}</td><td><span style="font-size:.7rem;font-weight:700;color:${col};background:${bg};padding:2px 8px;border-radius:4px">${a?'Active':r?'Last month':'Inactive'}</span></td></tr>`;}).join('')||'<tr><td colspan="6" style="padding:16px;color:var(--txt3)">No match</td></tr>'}</tbody></table>`;
 }
 
 function switchTabBiz(){switchTab('biz');renderBusiness();}
