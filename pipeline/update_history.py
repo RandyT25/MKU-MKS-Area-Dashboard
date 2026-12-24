@@ -114,6 +114,11 @@ def build(path, year):
     df.columns = [c.strip() for c in df.columns]
     print(f"  {len(df)} rows loaded")
 
+    # Pure sales only: bottle/crate deposits and packaging money is not a sale.
+    deposit = df["Nama Brg"].astype(str).str.contains("deposit|embalase", case=False)
+    df = df[~deposit].copy()
+    print(f"  {int(deposit.sum())} deposit/embalase rows left out")
+
     # Normalize
     df["sales_norm"] = df["Sales"].apply(norm_sales)
     df["revenue"] = df["Grand Total"].apply(fval)
@@ -128,10 +133,9 @@ def build(path, year):
     df["prod_name"] = df["Nama Brg"].apply(lambda x: str(x).strip() if pd.notna(x) else "")
     df["category"] = df["Kategori Barang"].apply(lambda x: str(x).strip() if pd.notna(x) else "")
     df["division"] = df["Nama_Div"].apply(lambda x: str(x).strip() if pd.notna(x) else "")
-    # Balian water actually sold: invoices only, no Deposit/Embalase bottles or crates.
+    # Balian water actually sold: invoices only.
     order_type = df["Tipe_Order"].apply(lambda x: str(x).strip().lower())
-    df["is_balian"] = ((df["category"].str.upper() == "BALIAN") & (order_type == "invoice")
-                       & ~df["prod_name"].str.contains("deposit|embalase", case=False))
+    df["is_balian"] = (df["category"].str.upper() == "BALIAN") & (order_type == "invoice")
 
     months_present = sorted([m for m in df["month"].unique() if m],
                             key=lambda x: MONTH_ORDER.index(x) if x in MONTH_ORDER else 99)
@@ -153,8 +157,7 @@ def build(path, year):
             ).reset_index()
             products = []
             for _, pr in prod_agg.iterrows():
-                # Bottle/crate deposits and packaging are not products.
-                if pr["value"] > 0 and not any(w in pr["prod_name"].lower() for w in ("deposit", "embalase")):
+                if pr["value"] > 0:
                     products.append({
                         "code": pr["prod_code"],
                         "name": pr["prod_name"],
