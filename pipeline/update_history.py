@@ -128,6 +128,10 @@ def build(path, year):
     df["prod_name"] = df["Nama Brg"].apply(lambda x: str(x).strip() if pd.notna(x) else "")
     df["category"] = df["Kategori Barang"].apply(lambda x: str(x).strip() if pd.notna(x) else "")
     df["division"] = df["Nama_Div"].apply(lambda x: str(x).strip() if pd.notna(x) else "")
+    # Balian water actually sold: invoices only, no Deposit/Embalase bottles or crates.
+    order_type = df["Tipe_Order"].apply(lambda x: str(x).strip().lower())
+    df["is_balian"] = ((df["category"].str.upper() == "BALIAN") & (order_type == "invoice")
+                       & ~df["prod_name"].str.contains("deposit|embalase", case=False))
 
     months_present = sorted([m for m in df["month"].unique() if m],
                             key=lambda x: MONTH_ORDER.index(x) if x in MONTH_ORDER else 99)
@@ -149,7 +153,8 @@ def build(path, year):
             ).reset_index()
             products = []
             for _, pr in prod_agg.iterrows():
-                if pr["value"] > 0:
+                # Bottle/crate deposits and packaging are not products.
+                if pr["value"] > 0 and not any(w in pr["prod_name"].lower() for w in ("deposit", "embalase")):
                     products.append({
                         "code": pr["prod_code"],
                         "name": pr["prod_name"],
@@ -163,6 +168,11 @@ def build(path, year):
                            key=lambda x: MONTH_ORDER.index(x) if x in MONTH_ORDER else 0,
                            default="")
 
+            # Uncapped (unlike "products"), so no Balian buyer drops out of the V2 Balian report.
+            balian = c_df[c_df["is_balian"]].groupby(["prod_code","prod_name","month"]).agg(
+                qty=("qty","sum"), value=("revenue","sum")
+            ).reset_index()
+
             customers[ccode] = {
                 "name": c_df["cust_name"].iloc[0],
                 "group": c_df["cust_group"].iloc[0],
@@ -173,6 +183,11 @@ def build(path, year):
                 "last_month": last_month,
                 "monthly": monthly,
                 "products": products[:50],  # top 50 products
+                "balian": [
+                    {"code": r["prod_code"], "name": r["prod_name"], "month": r["month"],
+                     "qty": round(r["qty"],2), "value": int(r["value"])}
+                    for _, r in balian.iterrows() if r["value"] > 0
+                ],
             }
 
         # Sort customers by total spend
