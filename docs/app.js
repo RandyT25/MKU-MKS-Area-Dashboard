@@ -528,7 +528,7 @@ function ensureCust(redraw){if(!_CUST&&!_custLoading){_custLoading=true;loadCust
 function lapsedInfo(){
   if(typeof _CUST==='undefined'||!_CUST)return null;
   const ck=(activeDate==='ALL'?RAW.latest:activeDate).slice(0,7), mi=parseInt(ck.slice(5,7))-1;
-  if(mi<1)return null;
+  if(mi<1||+ck.slice(0,4)!==_CUST.year)return null;
   const cur=MONTH_EN[mi],prev=MONTH_EN[mi-1],byRep={},list=[];
   Object.entries(_CUST.by_rep||{}).forEach(([rep,r])=>Object.values(r.customers||{}).forEach(c=>{
     if(company!=='ALL'&&c.division!==(company==='MKU'?'MKU Bali':'MKS Bali'))return;
@@ -1122,8 +1122,8 @@ function renderBusiness(){
     if(elA){
       const rows=BZ.area?areas:areas.slice(0,10);
       elA.innerHTML=bizCard('Areas','this year\'s biggest first'+(inProg?' · '+latestMon+' is partial, so the trend uses the projected month ('+Math.round(pace*100)+'% of working days done)':''),
-        `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Area</th>${cols.map((m,i)=>`<th class="num">${m.slice(0,3)}${inProg&&i===cols.length-1?' so far':''}</th>`).join('')}${inProg?'<th class="num">Projected</th>':''}<th class="num">vs ${cols[0].slice(0,3)}</th></tr></thead><tbody>${rows.map(a=>{
-          const v=cols.map(m=>a.monthly[m]||0), last=v[1]*f, prev=v[0], tr=prev>0?Math.round((last-prev)/prev*100):0;
+        `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Area</th>${cols.map((m,i)=>`<th class="num">${m.slice(0,3)}${inProg&&i===cols.length-1?' so far':''}</th>`).join('')}${inProg?'<th class="num">Projected</th>':''}<th class="num">vs ${cols.length>1?cols[0].slice(0,3):'—'}</th></tr></thead><tbody>${rows.map(a=>{
+          const v=cols.map(m=>a.monthly[m]||0), last=v[v.length-1]*f, prev=v.length>1?v[0]:0, tr=prev>0?Math.round((last-prev)/prev*100):0;
           const col=tr>0?'var(--grn)':tr<0?'var(--bad)':'var(--txt3)';
           return`<tr><td style="font-weight:600">${esc(a.name.replace(/\s+/g,' '))}</td>${v.map(x=>`<td class="num">${fmtRp(x)}</td>`).join('')}${inProg?`<td class="num" style="font-weight:600">${fmtRp(last)}</td>`:''}<td class="num" style="font-weight:700;color:${col}">${tr>0?'▲ '+tr+'%':tr<0?'▼ '+Math.abs(tr)+'%':'—'}</td></tr>`;}).join('')}</tbody></table></div>`,more('area',10,areas.length));
     }

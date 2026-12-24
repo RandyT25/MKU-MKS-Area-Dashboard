@@ -2,7 +2,7 @@
 """
 MKU & MKS — History Pipeline
 Reads data_penjualan_global_[year].xlsx from uploads/
-Generates docs/customers.js for the Sales App
+Generates docs/customers.js (newest year) and docs/customers-<year>.js (older years)
 """
 
 import json
@@ -57,10 +57,9 @@ MONTH_ABBR = {
 }
 
 def _end_month(f):
-    # Filenames encode their coverage as "<start>-<end>", e.g. "jan-jul 2026".
-    # mtimes are unreliable here (git checkout stamps all uploads with the
-    # same timestamp), so rank by the parsed end month instead and only
-    # fall back to mtime for files that don't match the pattern.
+    # Filenames often encode their coverage as "<start>-<end>", e.g. "jan-jul 2026".
+    # Only a tie-break after content (mtimes are unreliable: git checkout stamps
+    # all uploads with the same timestamp).
     m = re.search(r"([a-zA-Z]{3})\s*-\s*([a-zA-Z]{3})", f.stem)
     if m:
         end = MONTH_ABBR.get(m.group(2).lower())
@@ -68,30 +67,49 @@ def _end_month(f):
             return end
     return None
 
-def find_global_file():
+def find_global_files():
+    """{year: path}. Year comes from the filename; superseded files are only
+    deleted among files of the same year."""
     files = (list(UPLOADS_DIR.glob("data_penjualan_global*.xlsx")) +
              list(UPLOADS_DIR.glob("data penjualan global*.xlsx")))
     if not files:
         print("ERROR: No 'data penjualan global*.xlsx' found in uploads/")
         sys.exit(1)
+    by_year, rank = {}, {}
+    # Validate every file before anything is written or deleted
     for cand in files:
-        print(f"  Candidate: {cand.name} (end month: {_end_month(cand)})")
-    f = max(files, key=lambda f: (_end_month(f) is not None, _end_month(f) or 0, f.stat().st_mtime))
-    print(f"Found: {f.name}")
-    # Delete superseded duplicates so a future stale mtime can't win again
-    for other in files:
-        if other != f:
-            other.unlink()
-            print(f"  Deleted superseded {other.name}")
-    return f
+        m = re.search(r"20\d\d", cand.name)
+        if not m:
+            print(f"ERROR: No year (20xx) in filename: {cand.name}")
+            sys.exit(1)
+        year = int(m.group())
+        df = pd.read_excel(cand, header=0)
+        df.columns = [c.strip() for c in df.columns]
+        if "tahun" in df.columns:
+            wrong = {str(v) for v in df["tahun"].dropna() if fval(v) != year}
+            if wrong:
+                print(f"ERROR: {cand.name} is named {year} but its 'tahun' column has {sorted(wrong)}")
+                sys.exit(1)
+        # Rank by content, not filename: latest month with rows, then row count
+        last = max((MONTH_ORDER.index(x) + 1 for x in df["nama bulan"].astype(str).str.strip() if x in MONTH_ORDER), default=0)
+        rank[cand] = (last, len(df), _end_month(cand) or 0, cand.stat().st_mtime)
+        print(f"  Candidate: {cand.name} (year: {year}, latest month: {last}, rows: {len(df)})")
+        by_year.setdefault(year, []).append(cand)
 
-def main():
-    print("="*60)
-    print("MKU & MKS — History Pipeline")
-    print("="*60)
+    found = {}
+    for year, cands in by_year.items():
+        f = max(cands, key=rank.get)
+        print(f"Found {year}: {f.name}")
+        # Delete superseded duplicates so a future stale mtime can't win again
+        for other in cands:
+            if other != f:
+                other.unlink()
+                print(f"  Deleted superseded {other.name}")
+        found[year] = f
+    return found
 
-    path = find_global_file()
-    print("Reading file...")
+def build(path, year):
+    print(f"Reading {path.name}...")
     df = pd.read_excel(path, header=0)
     df.columns = [c.strip() for c in df.columns]
     print(f"  {len(df)} rows loaded")
@@ -243,7 +261,7 @@ def main():
     # ── Assemble ──────────────────────────────────────────────────────────────
     output = {
         "generated": datetime.today().strftime("%Y-%m-%d"),
-        "year": int(df["tahun"].iloc[0]) if "tahun" in df.columns else 2026,
+        "year": year,
         "months": months_present,
         "by_rep": by_rep,
         "areas": areas,
@@ -252,17 +270,32 @@ def main():
         "monthly_total": monthly_total,
         "monthly_by_rep": monthly_by_rep,
     }
+    return output
 
+def main():
+    print("="*60)
+    print("MKU & MKS — History Pipeline")
+    print("="*60)
+
+    files = find_global_files()
+    years = sorted(files, reverse=True)
     CUSTOMERS_JS.parent.mkdir(parents=True, exist_ok=True)
-    out_str = "var CUSTOMERS = " + json.dumps(output, ensure_ascii=False, separators=(",",":")) + ";"
-    CUSTOMERS_JS.write_text(out_str, encoding="utf-8")
-    size_kb = CUSTOMERS_JS.stat().st_size / 1024
-    print(f"\n✓ customers.js written ({size_kb:.1f} KB)")
-    print(f"  Reps: {len(by_rep)}")
-    print(f"  Areas: {len(areas)}")
-    print(f"  Products: {len(products)}")
-    print(f"  Segments: {len(segments)}")
-    print(f"  Months: {months_present}")
+    for year in years:
+        output = build(files[year], year)
+        out_path = CUSTOMERS_JS
+        if year == years[0]:
+            output["years"] = years
+        else:
+            out_path = CUSTOMERS_JS.with_name(f"customers-{year}.js")
+        out_str = "var CUSTOMERS = " + json.dumps(output, ensure_ascii=False, separators=(",",":")) + ";"
+        out_path.write_text(out_str, encoding="utf-8")
+        size_kb = out_path.stat().st_size / 1024
+        print(f"\n✓ {out_path.name} written ({size_kb:.1f} KB)")
+        print(f"  Reps: {len(output['by_rep'])}")
+        print(f"  Areas: {len(output['areas'])}")
+        print(f"  Products: {len(output['products'])}")
+        print(f"  Segments: {len(output['segments'])}")
+        print(f"  Months: {output['months']}")
     print("\nHistory pipeline complete. ✓")
 
 if __name__ == "__main__":

@@ -630,19 +630,21 @@ def parse_targets(path, date_str):
         "area_targets":area_targets,"balian":balian_rows}
 
 def stock_categories():
-    """Product code -> category, from the global sales export. Best-effort:
-    a missing or odd file must never block the daily update."""
-    try:
-        f = max(UPLOADS_DIR.glob("data*penjualan*global*.xlsx"), key=lambda p: p.stat().st_mtime)
-        df = pd.read_excel(f, usecols=["Kode_Brg","Kategori Barang"]).dropna()
-        cats = {}
-        for code, cat in df.itertuples(index=False):
-            cat = " ".join(str(cat).split()).title().replace("Sea Food","Seafood")
-            if cat != "0": cats[str(code).strip()] = cat
-        return cats
-    except Exception as e:
-        print(f"  WARNING: stock categories skipped ({e})")
-        return {}
+    """Product code -> category, from the global sales exports, newer years
+    winning. Best-effort: a missing or odd file must never block the daily update."""
+    def order(p):
+        m = re.search(r"20\d\d", p.name)
+        return (int(m.group()) if m else 0, p.stat().st_mtime)
+    cats = {}
+    for f in sorted(UPLOADS_DIR.glob("data*penjualan*global*.xlsx"), key=order):
+        try:
+            df = pd.read_excel(f, usecols=["Kode_Brg","Kategori Barang"]).dropna()
+            for code, cat in df.itertuples(index=False):
+                cat = " ".join(str(cat).split()).title().replace("Sea Food","Seafood")
+                if cat != "0": cats[str(code).strip()] = cat
+        except Exception as e:
+            print(f"  WARNING: stock categories skipped for {f.name} ({e})")
+    return cats
 
 # ── File grouping ─────────────────────────────────────────────────
 
@@ -657,6 +659,8 @@ def group_files_by_date():
              and pencapaian path
     """
     files = list(UPLOADS_DIR.glob("*.xlsx")) + list(UPLOADS_DIR.glob("*.xls"))
+    # Global sales exports belong to update_history.py, never daily files
+    files = [f for f in files if not ("penjualan" in f.name.lower() and "global" in f.name.lower())]
     if not files:
         print(f"ERROR: No .xlsx files in {UPLOADS_DIR}"); sys.exit(1)
 
