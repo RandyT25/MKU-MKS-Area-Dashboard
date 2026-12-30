@@ -357,6 +357,12 @@ def parse_stock(path):
             "saldo":saldo,"avg3m":fval(r[col_map["avg3m"]]),"buf":buf,"st":st})
     return items
 
+def merge_balian(mks_stock, path):
+    """Balian has its own stock file (same columns). Its figures replace the
+    zero rows the MKS export carries for the same codes."""
+    rows = {s["code"]: s for s in parse_stock(path)}
+    return [rows.pop(s["code"], s) for s in mks_stock] + list(rows.values())
+
 def parse_delivery(path):
     xl = pd.ExcelFile(path)
     sheet = "Sheet" if "Sheet" in xl.sheet_names else xl.sheet_names[0]
@@ -732,6 +738,8 @@ def assign_role(f, n, d):
     """Assign file to correct role in a date's file dict."""
     if "report_so" in n or "report so" in f.name.lower():
         d["so"] = f
+    elif "stok" in n and "balian" in n:
+        d["stk_balian"] = f
     elif re.search(r"stok.?mku", n) or ("stok" in n and "mku" in n):
         d["stk_mku"] = f
     elif re.search(r"stok.?mks", n) or ("stok" in n and "mks" in n):
@@ -934,6 +942,15 @@ def main():
         # Check required files
         missing = [r for r in ["so","stk_mku","stk_mks","del_mku","del_mks"] if r not in files]
         if missing:
+            # Balian uploaded after its day was already processed: add it now.
+            fp = files.get("stk_balian")
+            stk = raw["months"].get(month_key, {}).get("stock_by_date", {}).get(date_str, {})
+            if fp and date_str == raw.get("latest") and "MKS_full" in stk:
+                stk["MKS_full"] = merge_balian(stk["MKS_full"], fp)
+                stk.update(compress_stock(stk["MKU_full"], stk["MKS_full"]))
+                fp.unlink()
+                print(f"\n✓ Added {fp.name} to {date_str}")
+                continue
             print(f"\n⚠ SKIP {date_str} — missing: {missing}")
             print(f"  Found roles: {list(files.keys())}")
             print(f"  Found files: {[f.name for f in files.values()]}")
@@ -959,6 +976,8 @@ def main():
         try:
             mku_stock = parse_stock(files["stk_mku"])
             mks_stock = parse_stock(files["stk_mks"])
+            if "stk_balian" in files:
+                mks_stock = merge_balian(mks_stock, files["stk_balian"])
             print(f"  Stock MKU: {len(mku_stock)}, MKS: {len(mks_stock)}")
         except Exception as e:
             print(f"  ERROR parsing stock: {e}"); continue
@@ -1019,7 +1038,7 @@ def main():
         # can't be misattributed on a future run) but still reachable by
         # the sales app's proxy.
         ARCHIVE_DIR.mkdir(exist_ok=True)
-        for role in ("so", "stk_mku", "stk_mks"):
+        for role in ("so", "stk_mku", "stk_mks", "stk_balian"):
             fp = files.get(role)
             if fp and fp.exists():
                 try:
