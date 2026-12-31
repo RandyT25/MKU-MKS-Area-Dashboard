@@ -728,6 +728,9 @@ def group_files_by_date():
         day = extract_day_only(f.name)
         if day is None: continue
         date_str = f"{ref_ym}-{day:02d}"
+        if date_str > datetime.today().strftime("%Y-%m-%d"):
+            prev = datetime.strptime(ref_ym + "-01", "%Y-%m-%d") - timedelta(days=1)
+            date_str = f"{prev:%Y-%m}-{day:02d}"
         if date_str not in date_files:
             date_files[date_str] = {}
         assign_role(f, n, date_files[date_str])
@@ -771,6 +774,40 @@ def load_existing():
         print(f"ERROR parsing data.js: {e}"); sys.exit(1)
 
 # ── Main ──────────────────────────────────────────────────────────
+
+def archive(fp):
+    """Delivery files move to uploads/archive/ (the sales app reads them there)."""
+    try:
+        target = ARCHIVE_DIR / re.sub(r'\s+', ' ', fp.name)
+        ARCHIVE_DIR.mkdir(exist_ok=True)
+        fp.replace(target)
+        print(f"  Archived {target.name}")
+    except OSError as e:
+        print(f"  WARNING: could not archive {fp.name}: {e}")
+
+def add_late_files(raw, date_str, files):
+    """Delivery or Balian files uploaded after the latest day was processed."""
+    mo = raw["months"].get(date_str[:7], {})
+    stk = mo.get("stock_by_date", {}).get(date_str, {})
+    dl = mo.get("delivery_by_date", {}).get(date_str, {})
+    if "MKS_full" not in stk or "mks_full" not in dl: return False
+    added = []
+    fp = files.get("stk_balian")
+    if fp:
+        stk["MKS_full"] = merge_balian(stk["MKS_full"], fp)
+        stk.update(compress_stock(stk["MKU_full"], stk["MKS_full"]))
+        fp.unlink(); added.append(fp.name)
+    late = [r for r in ("del_mku", "del_mks") if r in files]
+    if late:
+        mku = parse_delivery(files["del_mku"]) if "del_mku" in late else dl["mku_full"]
+        mks = parse_delivery(files["del_mks"]) if "del_mks" in late else dl["mks_full"]
+        new = compress_del(mku, mks)
+        new["lost"] = day_lost(raw, raw["so"], mku, mks, stk["MKU_full"], stk["MKS_full"])
+        new["mku_full"], new["mks_full"] = mku, mks
+        mo["delivery_by_date"][date_str] = new
+        for r in late: added.append(files[r].name); archive(files[r])
+    if added: print(f"\n✓ Added {', '.join(added)} to {date_str}")
+    return bool(added)
 
 def day_lost(raw, so_rows, mku_del, mks_del, mku_stock, mks_stock):
     prices = raw.setdefault("prices", {})
@@ -930,7 +967,7 @@ def main():
     # Process all dates in chronological order
     # All dates get compressed (so_summary only, no full rows) except the LAST one
     all_dates = dates_to_process  # process all found, re-process included
-    complete = [d for d in all_dates if all(r in date_files[d] for r in ["so","stk_mku","stk_mks","del_mku","del_mks"])]
+    complete = [d for d in all_dates if all(r in date_files[d] for r in ["so","stk_mku","stk_mks"])]
     latest_date = max(complete) if complete else (max(all_dates) if all_dates else raw.get("latest"))
 
     for date_str in sorted(all_dates):
@@ -940,16 +977,10 @@ def main():
         files = date_files[date_str]
 
         # Check required files
-        missing = [r for r in ["so","stk_mku","stk_mks","del_mku","del_mks"] if r not in files]
+        # Delivery files are optional: they can follow later (see add_late_files).
+        missing = [r for r in ["so","stk_mku","stk_mks"] if r not in files]
         if missing:
-            # Balian uploaded after its day was already processed: add it now.
-            fp = files.get("stk_balian")
-            stk = raw["months"].get(month_key, {}).get("stock_by_date", {}).get(date_str, {})
-            if fp and date_str == raw.get("latest") and "MKS_full" in stk:
-                stk["MKS_full"] = merge_balian(stk["MKS_full"], fp)
-                stk.update(compress_stock(stk["MKU_full"], stk["MKS_full"]))
-                fp.unlink()
-                print(f"\n✓ Added {fp.name} to {date_str}")
+            if date_str == raw.get("latest") and add_late_files(raw, date_str, files):
                 continue
             print(f"\n⚠ SKIP {date_str} — missing: {missing}")
             print(f"  Found roles: {list(files.keys())}")
@@ -983,8 +1014,8 @@ def main():
             print(f"  ERROR parsing stock: {e}"); continue
 
         try:
-            del_mku_rows = parse_delivery(files["del_mku"])
-            del_mks_rows = parse_delivery(files["del_mks"])
+            del_mku_rows = parse_delivery(files["del_mku"]) if "del_mku" in files else []
+            del_mks_rows = parse_delivery(files["del_mks"]) if "del_mks" in files else []
             print(f"  Delivery MKU: {len(del_mku_rows)}, MKS: {len(del_mks_rows)}")
         except Exception as e:
             print(f"  ERROR parsing delivery: {e}"); continue
@@ -1047,17 +1078,7 @@ def main():
                 except OSError as e:
                     print(f"  WARNING: could not delete {fp.name}: {e}")
         for role in ("del_mku", "del_mks"):
-            fp = files.get(role)
-            if fp and fp.exists():
-                try:
-                    clean_name = re.sub(r'\s+', ' ', fp.name)
-                    target_path = ARCHIVE_DIR / clean_name
-                    if target_path.exists() and target_path.resolve() != fp.resolve():
-                        target_path.unlink()
-                    fp.rename(target_path)
-                    print(f"  Archived {clean_name}")
-                except OSError as e:
-                    print(f"  WARNING: could not archive {fp.name}: {e}")
+            if role in files: archive(files[role])
 
     # Daily single-day runs each mark their own day "latest" when processed and
     # embed its full stock/delivery snapshot (~500KB/day). Once a newer day
