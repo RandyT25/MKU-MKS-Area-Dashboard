@@ -290,7 +290,7 @@ function setCompany(c){
 }
 function switchTab(n){
   document.body.dataset.tab=n;
-  const tabs=['target','so','delivery','reps','stock','lost'];
+  const tabs=['target','month','so','delivery','reps','stock','lost'];
   document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',tabs[i]===n));
   document.querySelectorAll('.tc').forEach(c=>c.classList.remove('active'));
   document.getElementById('tc-'+n).classList.add('active');
@@ -373,7 +373,7 @@ function renderKPIs(){
 
   document.getElementById('kpi-strip').innerHTML=`
 <div class="kpi-strip n4" style="margin-bottom:10px">
-<div class="kpi-card c-mks"><div class="kpi-label">Month achievement</div><div class="kpi-value mks">${fmtRp(totalRev)}</div>${prevD&&prevPencRev>0?growthArr(totalRev,prevPencRev):''}<div class="kpi-sub">${_tgtSum>0?'On pace for '+fmtRp(_proj)+' · '+_projPct+'% of target':'Cumulative · '+dateLabel}</div></div>
+<div class="kpi-card c-mks"><div class="kpi-label">Month achievement</div><div class="kpi-value mks">${fmtRp(totalRev)}</div>${prevD&&prevPencRev>0?growthArr(totalRev,prevPencRev):''}${(u=>u.a?`<div style="font-size:.68rem;font-weight:700;color:var(--txt2);margin-top:4px">YTD ${u.range}: ${fmtRp(u.a)} · ${pct(u.a,u.t)}% ${u.yoy}</div>`:'')(ytd(+_tdate.slice(0,4)))}<div class="kpi-sub">${_tgtSum>0?'On pace for '+fmtRp(_proj)+' · '+_projPct+'% of target':'Cumulative · '+dateLabel}</div></div>
 <div class="kpi-card c-grn"><div class="kpi-label">Today's sales · ${dailyLbl}</div><div class="kpi-value grn">${fmtRp(dailyRev)}</div>${_lastWk?'<div>'+growthArr(dailyRev,_lastWk)+'<span style="font-size:.6rem;color:var(--txt3)"> vs last '+_wdName+'</span></div>':''}<div class="kpi-sub">MKU ${fmtRp(dailyMku)} · MKS ${fmtRp(dailyMks)} · ${dailyCnt} orders</div>${_spark}</div>
 <div class="kpi-card c-bad" style="cursor:pointer" onclick="mobileTab('lost')"><div class="kpi-label">Lost sales</div><div class="kpi-value bad">${fmtRp(lostRev)}</div><div class="kpi-sub">${_topWhy?pct(_topWhy[1],lostRev)+'% '+LOST_WHY[_topWhy[0]].short+' · ':''}see why →</div></div>
 <div class="kpi-card ${delColor}"><div class="kpi-label">Fulfilment success</div><div class="kpi-value ${delTxtCol}">${delPct}%</div><div class="kpi-sub">${delStats.ful} of ${delStats.tot} lines</div></div>
@@ -968,6 +968,59 @@ function loadCustomers(cb){
 }
 
 // ── Month-on-Month ────────────────────────────────────────────────────────────
+const _MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+// one month's {t:target, a:actual}: published daily figures if that month has them, else the monthly totals
+function monthTot(k){
+  const tbd=(RAW.months[k]||{}).targets_by_date;
+  const src=tbd?tbd[Object.keys(tbd).sort().pop()]?.targets:(RAW.monthly||{})[k];
+  const v=Object.values(src||{});
+  return{t:v.reduce((s,x)=>s+(x.target||0),0),a:v.reduce((s,x)=>s+(x.achievement||0),0)};
+}
+// newest day with data (RAW.latest follows the month dropdown, so it can't be used here)
+function newestDay(){const m=RAW.months[Object.keys(RAW.months).sort().pop()];return[...(m.dates||[])].sort().pop()||RAW.latest;}
+// year to date: months with sales; growth compares finished months only with the same months last year
+function ytd(y){
+  const last=newestDay(),partial=+last.slice(8)<new Date(+last.slice(0,4),+last.slice(5,7),0).getDate();
+  let t=0,a=0,full=0,cmpA=0,cmpP=0,end=-1;
+  _MONTHS.forEach((_,i)=>{
+    const mm=String(i+1).padStart(2,'0'),k=y+'-'+mm,c=monthTot(k);full+=c.t;
+    if(!c.a)return;t+=c.t;a+=c.a;end=i;
+    const p=monthTot((y-1)+'-'+mm);
+    if(p.a&&!(partial&&k===last.slice(0,7))){cmpA+=c.a;cmpP+=p.a;}
+  });
+  const range=end<0?'':end===0?'Jan':'Jan–'+_MONTHS[end].slice(0,3);
+  return{t,a,full,range,yoy:cmpP?growthArr(cmpA,cmpP):''};
+}
+function renderMonths(sel){
+  const el=document.getElementById('month-view');
+  if(!el)return;
+  const last=newestDay();
+  const years=[...new Set([...Object.keys(RAW.months),...Object.keys(RAW.monthly||{}).filter(k=>monthTot(k).a)].map(k=>+k.slice(0,4)))].sort();
+  const y=sel||years[years.length-1],hasPrev=years.includes(y-1);
+  const partial=+last.slice(8)<new Date(+last.slice(0,4),+last.slice(5,7),0).getDate();
+  const badge=(a,t)=>{if(!a||!t)return'—';const p=pct(a,t),c=p>=100?['grn','grn']:p>=80?['org','org']:['red','bad'];return`<span class="badge b-${c[0]}">${p}%</span><div class="pb" style="margin-top:4px"><div class="pb-fill" style="width:${Math.min(p,100)}%;background:var(--${c[1]})"></div></div>`;};
+  let prev=0;
+  const rows=_MONTHS.map((name,i)=>{
+    const mm=String(i+1).padStart(2,'0'),k=y+'-'+mm,{t,a}=monthTot(k);
+    const soFar=partial&&k===last.slice(0,7);
+    const vs=!soFar&&a&&growthArr(a,hasPrev?monthTot((y-1)+'-'+mm).a:prev)||'—';
+    prev=a;
+    return`<tr><td>${name}${soFar?' (so far)':''}</td><td class="num">${t?fmtRp(t):'—'}</td><td class="num">${a?fmtRp(a):'—'}</td><td>${badge(a,t)}</td><td class="num m-hide">${vs}</td></tr>`;
+  }).join('');
+  const u=ytd(y);
+  const tabs=years.length>1?years.map(v=>`<button class="date-dd-btn" style="${v===y?'border-color:var(--mks);color:var(--mks)':''}" onclick="renderMonths(${v})">${v}</button>`).join(''):`<span class="card-sub">${y}</span>`;
+  el.innerHTML=`<div class="card" style="margin-bottom:14px"><div class="card-hdr"><div class="card-title"><div class="ci mks">📅</div>Year-To-Date</div><div style="display:flex;gap:6px">${tabs}</div></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Month</th><th class="num">Target</th><th class="num">Actual</th><th>Achievement</th><th class="num m-hide">vs ${hasPrev?y-1:'previous month'}</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>YTD ${u.range}</td><td class="num">${fmtRp(u.t)}</td><td class="num">${fmtRp(u.a)}</td><td>${badge(u.a,u.t)}</td><td class="num m-hide">${u.yoy}</td></tr>${u.full>u.t?`<tr><td>Full year ${y}</td><td class="num">${fmtRp(u.full)}</td><td class="num">${fmtRp(u.a)}</td><td>${badge(u.a,u.full)}</td><td class="m-hide"></td></tr>`:''}</tfoot></table></div><div style="font-size:.63rem;color:var(--txt3);margin-top:8px">Before tax. Excludes Balian, Management Bali and Sales Retail.${y===2026?' Jan–Mar calculated from the yearly sales file; other months from Data Pencapaian.':''}</div></div>`;
+}
+
+function renderMonthOnly(k){
+  const src={...RAW.monthly[k]};
+  // some months have no separate Bakery target (it sits inside Food): show them together
+  if(src.BAKERY&&!src.BAKERY.target){src['FOOD & BAKERY']={target:src.FOOD.target,achievement:src.FOOD.achievement+src.BAKERY.achievement};delete src.FOOD;delete src.BAKERY;}
+  const v=Object.values(src),sum=f=>v.reduce((s,x)=>s+x[f],0);
+  const row=(name,x,tag)=>`<tr><${tag}>${name}</${tag}><td class="num">${fmtRp(x.target)}</td><td class="num">${fmtRp(x.achievement)}</td><td class="num"><strong>${pct(x.achievement,x.target)}%</strong></td></tr>`;
+  document.getElementById('month-only').innerHTML=`<div class="card"><div class="card-hdr"><div class="card-title"><div class="ci mks">📅</div>${new Date(k+'-01T00:00:00').toLocaleString('en-US',{month:'long',year:'numeric'})}</div><span class="card-sub">Monthly totals</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Category</th><th class="num">Target</th><th class="num">Actual</th><th class="num">Achieved</th></tr></thead><tbody>${Object.keys(src).map(c=>row(c.toLowerCase().replace(/\b\w/g,x=>x.toUpperCase()),src[c],'td')).join('')}</tbody><tfoot>${row('Total',{target:sum('target'),achievement:sum('achievement')},'td')}</tfoot></table></div><div style="font-size:.63rem;color:var(--txt3);margin-top:8px">No daily orders, delivery or stock for this month. Before tax. Excludes Balian, Management Bali and Sales Retail.</div></div>`;
+}
+
 function renderMoM(){
   const momEl=document.getElementById('mom-trend');
   if(!momEl||typeof RAW.months==='undefined')return;
@@ -1156,4 +1209,5 @@ function mobileTabBiz(){mobileTab('biz');renderBusiness();}
 
 renderAll();
 renderMoM();
+renderMonths();
 

@@ -1086,6 +1086,12 @@ def main():
                 entry.pop("mku_full", None)
                 entry.pop("mks_full", None)
 
+    try:
+        from monthly import monthly
+        raw.setdefault("monthly", {}).update(monthly(pencapaian, UPLOADS_DIR))
+    except Exception as e:
+        print(f"  WARNING: monthly view not refreshed ({e})")
+
     # Write data.js
     raw["off_days"] = sorted(OFF_DAYS)
     DATA_JS.parent.mkdir(parents=True, exist_ok=True)

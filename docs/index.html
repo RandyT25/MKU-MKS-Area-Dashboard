@@ -54,6 +54,7 @@
 <div class="mob-nav">
   <div class="mob-nav-inner">
     <button class="mnav active" id="mn-target" onclick="mobileTab('target')"><div class="mnav-icon">🎯</div><div class="mnav-lbl">Target</div></button>
+    <button class="mnav" id="mn-month" onclick="mobileTab('month')"><div class="mnav-icon">📅</div><div class="mnav-lbl">YTD</div></button>
     <button class="mnav" id="mn-so" onclick="mobileTab('so')"><div class="mnav-icon">📦</div><div class="mnav-lbl">Orders</div></button>
     <button class="mnav" id="mn-delivery" onclick="mobileTab('delivery')"><div class="mnav-icon">🚚</div><div class="mnav-lbl">Delivery</div></button>
     <button class="mnav" id="mn-reps" onclick="mobileTab('reps')"><div class="mnav-icon">👥</div><div class="mnav-lbl">Reps</div></button>
@@ -64,9 +65,11 @@
 </div>
 
 <div class="page">
+  <div id="month-only"></div>
   <div id="kpi-strip"></div>
   <div class="tab-bar">
     <button class="tab active" onclick="switchTab('target')">Target vs Achievement</button>
+    <button class="tab" onclick="switchTab('month')">Year-To-Date</button>
     <button class="tab" onclick="switchTab('so')">Sales Orders</button>
     <button class="tab" onclick="switchTab('delivery')">Delivery</button>
     <button class="tab" onclick="switchTab('reps')">Sales Reps</button>
@@ -74,6 +77,9 @@
     <button class="tab" onclick="switchTab('lost')">Lost Sales</button>
     <button class="tab" onclick="switchTabBiz()">Business</button>
   </div>
+
+  <!-- MONTHLY TAB -->
+  <div class="tc" id="tc-month"><div id="month-view"></div></div>
 
   <!-- TARGET TAB -->
   <div class="tc active" id="tc-target">
@@ -182,17 +188,27 @@ function _applyMonth(key){
   RAW.delivery_by_date=mo.delivery_by_date||{};RAW.targets_by_date=mo.targets_by_date||{};
   var d=mo.dates||[];RAW.latest=d.length?d[d.length-1]:RAW.latest;
 }
+// Months that only have monthly totals (no daily uploads), e.g. Jan-Mar
+var _only=null;
+function _onlyKeys(){return Object.keys(RAW.monthly||{}).filter(function(k){return !RAW.months[k]&&Object.values(RAW.monthly[k]).some(function(x){return x.achievement>0;});});}
+function _label(k){return RAW.months[k]?(RAW.months[k].label||k):new Date(k+'-01T00:00:00').toLocaleString('en-US',{month:'long',year:'numeric'});}
 function buildMonthMenu(){
   if(!RAW.months)return;
-  var keys=Object.keys(RAW.months).sort().reverse();
-  var items=keys.map(function(k){var a=k===_mk;return'<button class="date-dd-item" onclick="switchMonth(this.dataset.k)" data-k="'+k+'"><span class="ddi-dot" style="background:'+(a?'var(--mks)':'')+';"></span>'+(RAW.months[k].label||k)+'</button>';}).join('');
+  var keys=Object.keys(RAW.months).concat(_onlyKeys()).sort().reverse(),sel=_only||_mk;
+  var items=keys.map(function(k,i){var a=k===sel,y=k.slice(0,4),head=(i===0||keys[i-1].slice(0,4)!==y)?'<div style="font-size:.6rem;font-weight:800;color:var(--txt3);padding:8px 12px 2px">'+y+'</div>':'';return head+'<button class="date-dd-item" onclick="switchMonth(this.dataset.k)" data-k="'+k+'"><span class="ddi-dot" style="background:'+(a?'var(--mks)':'')+';"></span>'+_label(k)+'</button>';}).join('');
   ['month-dd-menu','m-month-dd-menu'].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML=items;});
-  var lbl='📅 '+(RAW.months[_mk]?RAW.months[_mk].label:_mk);
+  var lbl='📅 '+_label(sel);
   var c=document.getElementById('month-chip');if(c)c.textContent=lbl;
   var cm=document.getElementById('m-month-chip');if(cm)cm.textContent=lbl;
-  document.title='MKU & MKS Dashboard — '+(RAW.months[_mk]?RAW.months[_mk].label:_mk);
+  document.title='MKU & MKS Dashboard — '+_label(sel);
 }
 function switchMonth(key){
+  _only=RAW.months[key]?null:key;
+  document.body.classList.toggle('month-only',!!_only);
+  if(_only){
+    document.querySelectorAll('.month-dd-wrap,.date-dd-wrap,.dl-wrap').forEach(function(w){w.classList.remove('open');});
+    buildMonthMenu();renderMonthOnly(_only);return;
+  }
   _applyMonth(key);
   if(typeof activeDate!=='undefined')activeDate='ALL';
   document.querySelectorAll('.month-dd-wrap,.date-dd-wrap,.dl-wrap').forEach(function(w){w.classList.remove('open');});
@@ -209,7 +225,9 @@ function toggleMonthDD(){
 document.addEventListener('click',function(e){if(!e.target.closest('.month-dd-wrap'))document.querySelectorAll('.month-dd-wrap').forEach(function(w){w.classList.remove('open');});});
 _applyMonth(_mk);
 </script>
-<style>.month-dd-wrap.open .date-dd-menu{display:block;}</style>
+<style>.month-dd-wrap.open .date-dd-menu{display:block;}
+#month-only{display:none}body.month-only #month-only{display:block}
+body.month-only :is(#kpi-strip,.tab-bar,.tc,.mob-nav,.date-dd-wrap,.dl-wrap){display:none!important}</style>
 <script>
 (function() {
   var s = document.createElement('script');
