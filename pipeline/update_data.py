@@ -946,24 +946,6 @@ def main():
 
     if reprocess:
         print(f"\nAlready processed (will re-process latest only): {reprocess}")
-    if not new_dates and not dates_to_process:
-        if pencapaian and raw.get("latest"):
-            latest = raw["latest"]
-            month_key = latest[:7]
-            print(f"\nNo new daily files found, but DATA_PENCAPAIAN is present: {pencapaian.name}")
-            print(f"Updating targets for latest date: {latest}...")
-            try:
-                targets_entry = parse_targets(pencapaian, latest)
-                if month_key in raw.get("months", {}):
-                    raw["months"][month_key]["targets_by_date"][latest] = targets_entry
-                    t = targets_entry["targets"]
-                    print(f"  FOOD: {t['FOOD']['achievement']:,.0f}/{t['FOOD']['target']:,.0f} | BEV: {t['BEVERAGE']['achievement']:,.0f}/{t['BEVERAGE']['target']:,.0f} | BAKERY: {t['BAKERY']['achievement']:,.0f}/{t['BAKERY']['target']:,.0f} | NES: {t['NESTLE']['achievement']:,.0f}/{t['NESTLE']['target']:,.0f}")
-            except Exception as e:
-                print(f"  ERROR updating targets from pencapaian: {e}")
-                return
-        else:
-            print("Nothing to process."); return
-
     # Process all dates in chronological order
     # All dates get compressed (so_summary only, no full rows) except the LAST one
     all_dates = dates_to_process  # process all found, re-process included
@@ -1079,6 +1061,15 @@ def main():
                     print(f"  WARNING: could not delete {fp.name}: {e}")
         for role in ("del_mku", "del_mks"):
             if role in files: archive(files[role])
+
+    # Always re-read targets for the latest day: a new DATA PENCAPAIAN may arrive
+    # alone, or together with a late delivery/Balian file.
+    latest = raw.get("latest")
+    if latest:
+        try:
+            raw["months"][latest[:7]]["targets_by_date"][latest] = parse_targets(pencapaian, latest)
+        except Exception as e:
+            print(f"  WARNING: targets not refreshed ({e})")
 
     # Daily single-day runs each mark their own day "latest" when processed and
     # embed its full stock/delivery snapshot (~500KB/day). Once a newer day
