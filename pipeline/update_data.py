@@ -620,9 +620,10 @@ def parse_targets(path, date_str):
                 return fval(r[col]) if col < len(r) else 0.0
         return 0.0
 
-    np1_t=get_nestle_target("NP - 1"); np2_t=get_nestle_target("NP - 2"); np3_t=get_nestle_target("NP - 3")
-    np1_pct=round(np1_ach/np1_t*100) if np1_t>0 else 0
-    np2_pct=round(np2_ach/np2_t*100) if np2_t>0 else 0
+    # Rows follow the TARGETS sheet: NP-1 & 2 (Ridwan) and NP-3, 4 & 5 (Gek Mas).
+    np1_t=get_nestle_target("NP - 1"); np3_t=get_nestle_target("NP - 3")
+    np12_ach=np1_ach+np2_ach
+    np1_pct=round(np12_ach/np1_t*100) if np1_t>0 else 0
     np3_pct=round(np3_final/np3_t*100) if np3_t>0 else 0
 
     return {"targets":{"FOOD":{"target":food_total_t,"achievement":food_total_a},
@@ -630,9 +631,8 @@ def parse_targets(path, date_str):
         "BAKERY":{"target":bakery_total_t,"achievement":bakery_total_a},
         "NESTLE":{"target":nes_total_t,"achievement":nes_total_a}},
         "nestle_areas":[
-            {"area":"NP-1","sales":"Ridwan","target":rint(np1_t),"achievement":rint(np1_ach),"pct":np1_pct},
-            {"area":"NP-2","sales":"Widi","target":rint(np2_t),"achievement":rint(np2_ach),"pct":np2_pct},
-            {"area":"NP-3","sales":"Gek Mas","target":rint(np3_t),"achievement":rint(np3_final),"pct":np3_pct}],
+            {"area":"NP-1 & 2","sales":"Ridwan","target":rint(np1_t),"achievement":rint(np12_ach),"pct":np1_pct},
+            {"area":"NP-3, 4 & 5","sales":"Gek Mas","target":rint(np3_t),"achievement":rint(np3_final),"pct":np3_pct}],
         "area_targets":area_targets,"balian":balian_rows}
 
 def stock_categories():
@@ -786,12 +786,20 @@ def archive(fp):
         print(f"  WARNING: could not archive {fp.name}: {e}")
 
 def add_late_files(raw, date_str, files):
-    """Delivery or Balian files uploaded after the latest day was processed."""
+    """Delivery, Balian or revised stock files uploaded after the latest day was processed."""
     mo = raw["months"].get(date_str[:7], {})
     stk = mo.get("stock_by_date", {}).get(date_str, {})
     dl = mo.get("delivery_by_date", {}).get(date_str, {})
     if "MKS_full" not in stk or "mks_full" not in dl: return False
     added = []
+    revised = [r for r in ("stk_mku", "stk_mks") if r in files]
+    if revised:
+        for r in revised:
+            co = "MKU" if r == "stk_mku" else "MKS"
+            stk[co + "_full"] = parse_stock(files[r])
+        stk.update(compress_stock(stk["MKU_full"], stk["MKS_full"]))
+        dl["lost"] = day_lost(raw, raw["so"], dl["mku_full"], dl["mks_full"], stk["MKU_full"], stk["MKS_full"])
+        for r in revised: files[r].unlink(); added.append(files[r].name)
     fp = files.get("stk_balian")
     if fp:
         stk["MKS_full"] = merge_balian(stk["MKS_full"], fp)
