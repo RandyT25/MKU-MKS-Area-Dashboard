@@ -1065,7 +1065,7 @@ def main():
     # Always re-read targets for the latest day: a new DATA PENCAPAIAN may arrive
     # alone, or together with a late delivery/Balian file.
     latest = raw.get("latest")
-    if latest:
+    if latest and latest[:4] in pencapaian.name:
         try:
             raw["months"][latest[:7]]["targets_by_date"][latest] = parse_targets(pencapaian, latest)
         except Exception as e:
